@@ -15,6 +15,8 @@ How they were trained: [docs/design_dqn.md](../../docs/design_dqn.md), section
 | `classic_residual_s0` | `final.pt` | Its best was the untrained network, which always fires at a highest-density cell | `best.pt` is that untrained network |
 | `mini_board_s0` | `final.pt` | On 4×4 the validation boards are the test boards (all 264 layouts), so `best.pt` was picked by its test score | `best.pt`: 8.830 exact; do not report it as a result |
 | `mini_board_lr1e-4_s0` | `final.pt` | Same as above | `best.pt`: 8.932 exact; same caveat |
+| `classic_density-parity_s0` | `best.pt` (80k games) | Picked on validation boards, as for `classic_density_s0` | `final.pt`: 100k games, 45.85 validation against 45.60 |
+| `mini_density-parity_s0` | `final.pt` | As for `mini_board_s0` | `best.pt` has the same weights (the best was the last evaluation) |
 
 The tables are `benchmark_classic.md` (2,000 test boards, seeds 0–1999) and
 `benchmark_mini.md` (all 264 layouts); `scripts/benchmark_dqn.py` regenerates them.

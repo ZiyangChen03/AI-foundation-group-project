@@ -149,3 +149,41 @@ def test_training_script_parses_true_false_options(monkeypatch, tmp_path):
         assert seen[-1].double is expected
     with pytest.raises(SystemExit):                  # the old style is an error, not True
         module.main(["--double", "False", "--out", str(tmp_path)])
+
+
+@pytest.mark.parametrize("config", CONFIGS)
+def test_parity_map_marks_the_cells_hunt_target_parity_hunts_on(config):
+    from battleship.agents import HuntTargetAgent
+    from battleship.dqn.model import parity_map
+    hunter = HuntTargetAgent(parity=True)
+    rng = random.Random(3)
+    for layout in eval_layouts(config, 4, first_seed=11):
+        env = BattleshipEnv(config)
+        obs = env.reset(layout=layout)
+        while not env.done:
+            plane = parity_map(board_codes(obs)[None], remaining_counts(obs)[None], config)[0]
+            assert {c for c in range(config.num_cells) if plane[c] == 1} == set(hunter._hunt_cells(obs))
+            obs = env.step(rng.choice(obs.legal_actions)).observation
+
+
+@pytest.mark.parametrize("net", [NetConfig(8, 2, use_parity=True),
+                                 NetConfig(8, 2, use_density=True, use_parity=True)])
+def test_parity_networks_play_legal_games_and_round_trip(net, tmp_path):
+    torch.manual_seed(0)
+    agent = DQNAgent(QNet(net), CLASSIC)
+    records = [play_solo(agent, CLASSIC, seed=s, agent_seed=0) for s in range(2)]
+    assert all(r.num_shots <= CLASSIC.num_cells for r in records)
+    agent.save(tmp_path / "p.pt")
+    again = DQNAgent.load(tmp_path / "p.pt")
+    assert again.model.net == net
+    assert play_solo(again, CLASSIC, seed=0, agent_seed=0).num_shots == records[0].num_shots
+
+
+def test_parity_variant_trains_on_4x4():
+    layouts = list(all_layouts(MINI))
+    tc = TrainConfig(games=2000, parallel=64, batch=64, learn_start=500, buffer=20_000,
+                     eps_fraction=0.5, eval_every=1000, target_every=200, device="cpu")
+    model, rows = train(MINI, NetConfig(16, 3, use_density=True, use_parity=True), tc, layouts,
+                        log=lambda _: None)
+    assert rows[-1]["eval_mean"] < rows[0]["eval_mean"] - 1
+    assert play_greedy(model, MINI, layouts[:20], "cpu").shape == (20,)
