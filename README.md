@@ -108,13 +108,13 @@ vectorized games at once (Double DQN, dueling head, replay buffer, target networ
 It is a separate package, so the other agents do not load PyTorch. Results on the
 2,000 test boards (seeds 0–1999, paired against probability density):
 
-| Agent | 10×10 shots | Paired vs density | Training |
-|---|---|---|---|
-| probability density | 44.65 | – | – |
-| DQN-B (board + density input) | 45.85 | +1.20 ± 0.46 | 14 min |
-| DQN-D (board + density + parity input) | 45.93 | +1.28 ± 0.47 | 137 min (CPU) |
-| DQN-C (residual on density) | 46.05 | +1.41 ± 0.46 | 14 min |
-| DQN-A (board only) | 53.00 | +8.35 ± 0.54 | 12 min |
+| Agent | 10×10 shots | Std | Worst | Paired vs density | ms / shot | Training |
+|---|---|---|---|---|---|---|
+| probability density | 44.65 | 9.10 | 73 | – | 0.27 | – |
+| DQN-B (board + density input) | 45.85 | 7.32 | 64 | +1.20 ± 0.46 | 2.6 | 14 min |
+| DQN-D (board + density + parity input) | 45.93 | 7.62 | 65 | +1.28 ± 0.47 | 2.7 | 137 min (CPU) |
+| DQN-C (residual on density) | 46.05 | 7.33 | 62 | +1.41 ± 0.46 | 2.7 | 14 min |
+| DQN-A (board only) | 53.00 | 10.17 | 97 | +8.35 ± 0.54 | 1.4 | 12 min |
 
 On 4×4 the historical board-only DQN final checkpoint reaches 8.924 shots in
 75 s of training, and the density + parity DQN (D) 8.814. Exact random-tie

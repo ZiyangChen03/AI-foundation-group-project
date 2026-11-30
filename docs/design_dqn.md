@@ -100,16 +100,16 @@ what it lacked was not tested.
 
 ### 10×10 (`results/dqn/benchmark_classic.md`)
 
-| Agent | Shots | ± 95% | Paired vs density | Hunting | Targeting | Training |
-|---|---|---|---|---|---|---|
-| random | 95.27 | 0.22 | +50.62 ± 0.45 | 5.94 | 89.33 | – |
-| hunt-target + parity | 50.76 | 0.39 | +6.11 ± 0.55 | 32.93 | 17.83 | – |
-| probability density | 44.65 | 0.40 | – | 27.46 | 17.19 | – |
-| belief greedy (particles) | 44.50 | 0.41 | −0.15 ± 0.51 | 27.32 | 17.19 | – |
-| DQN-A (board) | 53.00 | 0.45 | +8.35 ± 0.54 | 17.68 | 35.31 | 12.4 min |
-| **DQN-B (+ density input)** | **45.85** | 0.32 | +1.20 ± 0.46 | 17.09 | 28.76 | 14.1 min |
-| DQN-C (residual) | 46.05 | 0.32 | +1.41 ± 0.46 | 19.69 | 26.36 | 14.0 min |
-| DQN-D (+ density and parity) | 45.93 | 0.33 | +1.28 ± 0.47 | 22.81 | 23.12 | 137 min (CPU) |
+| Agent | Shots | ± 95% | Std | Worst | Paired vs density | Hunting | Targeting | ms / shot | Training |
+|---|---|---|---|---|---|---|---|---|---|
+| random | 95.27 | 0.22 | 5.00 | 100 | +50.62 ± 0.45 | 5.94 | 89.33 | 0.01 | – |
+| hunt-target + parity | 50.76 | 0.39 | 8.88 | 75 | +6.11 ± 0.55 | 32.93 | 17.83 | 0.04 | – |
+| probability density | 44.65 | 0.40 | 9.10 | 73 | – | 27.46 | 17.19 | 0.27 | – |
+| belief greedy (particles) | 44.50 | 0.41 | 9.30 | 73 | −0.15 ± 0.51 | 27.32 | 17.19 | 115 | – |
+| DQN-A (board) | 53.00 | 0.45 | 10.17 | 97 | +8.35 ± 0.54 | 17.68 | 35.31 | 1.4 | 12.4 min |
+| **DQN-B (+ density input)** | **45.85** | 0.32 | 7.32 | 64 | +1.20 ± 0.46 | 17.09 | 28.76 | 2.6 | 14.1 min |
+| DQN-C (residual) | 46.05 | 0.32 | 7.33 | 62 | +1.41 ± 0.46 | 19.69 | 26.36 | 2.7 | 14.0 min |
+| DQN-D (+ density and parity) | 45.93 | 0.33 | 7.62 | 65 | +1.28 ± 0.47 | 22.81 | 23.12 | 2.7 | 137 min (CPU) |
 
 D was trained with B's settings, on a Windows CPU instead of the Apple GPU, so its
 training time is not comparable. Paired with B on the same boards, D − B =
@@ -119,7 +119,15 @@ file was regenerated on the CPU for this row; A and C come out at 52.999 and
 keeps their original numbers.
 
 "Hunting" counts shots fired while no unsunk hit is showing; "targeting" counts the
-rest.
+rest. Std and Worst are over the 2,000 games. "ms / shot" is each agent's own decision
+time (`select_shot`) on a Windows laptop CPU, measured with 12 games running in
+parallel: compare the rows with each other, not with other machines.
+
+The density-input DQNs (B, C, D) are more consistent than probability density even
+though their mean is about a shot higher: a spread of 7.3–7.6 shots against 9.1,
+and a worst game of 62–65 shots against 73. They decide in about 2.7 ms a shot, ten
+times slower than probability density (0.27 ms) and about 40 times faster than belief
+greedy on 1,000 sampled layouts (115 ms).
 
 ### 4×4 (`results/dqn/benchmark_mini.md`)
 
