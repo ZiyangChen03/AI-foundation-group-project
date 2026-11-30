@@ -28,7 +28,7 @@ time: each Space, Right or click on the board fires the next shot, and new
 games stay in step mode. --show q and --show i start in step mode (A plays on
 by itself). Keys: Space or Right = fire one shot, A = pause / play, H =
 show/hide the hidden ships, Q = Q* view, I = information-gain view (press again
-for P(ship)), N = new game, Esc = quit.
+for P(ship)), N = new game, M = back to the start menu, Esc = quit.
 
 The optimal and rollout agents solve the belief-state MDP on their first move
 (about 10 s on 4 x 4). The solved table is saved in .cache/planner/ and read
@@ -66,12 +66,20 @@ class WatchApp(BoardApp):
     WIDTH = 900
 
     def __init__(self, config: GameConfig, agent_name: str, seed: int, auto: bool = True,
-                 show: str = "p", step_mode: bool = False):
+                 show: str = "p", step_mode: bool = False, agent=None):
+        """``agent``: an agent already built (the start menu loads saved models);
+        by default it is made from ``AGENTS[agent_name]``."""
         super().__init__(config)
         pygame.display.set_caption(f"Battleship - watching {agent_name} - "
                                    f"{config.size} x {config.size}")
         self.agent_name = agent_name
-        self.agent = AGENTS[agent_name]()
+        if agent is None:                     # a command-line key: show the menu's name for it
+            from . import models
+            try:
+                self.agent_name = models.find(config, agent_name).name
+            except KeyError:
+                pass
+        self.agent = agent if agent is not None else AGENTS[agent_name]()
         # A solved planner table saved by an earlier launch replaces the solve.
         self.exact = _exact_is_practical(config)
         self.solved = self.exact and planning.load_solved(config)
@@ -224,11 +232,15 @@ class WatchApp(BoardApp):
                 self.toggle_view("q")
             elif event.key == pygame.K_i:
                 self.toggle_view("i")
+            elif event.key == pygame.K_m:
+                self.back_to_menu()
             elif event.key in (pygame.K_n, pygame.K_r):
                 self.new_game(self.seed + 1)
                 self.auto = not self.step_mode
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            if self.new_game_button.collidepoint(event.pos):
+            if self.menu_button.collidepoint(event.pos):
+                self.back_to_menu()
+            elif self.new_game_button.collidepoint(event.pos):
                 self.new_game(self.seed + 1)
                 self.auto = self.auto and not self.step_mode
             elif self.step_mode and any(rect.collidepoint(event.pos) for rect in self.cells):
@@ -295,7 +307,7 @@ class WatchApp(BoardApp):
                  else "Space / Right   fire one shot")
         keys = [first, f"A   pause / play ({'playing' if self.auto else 'paused'})",
                 f"H   hidden ships ({'shown' if self.show_ships else 'hidden'})",
-                "N   new game", "Esc   quit"]
+                "N   new game", "M   start menu", "Esc   quit"]
         if self.can_show_q() or self.show != "p":
             view = {"p": "P(ship)", "q": "Q*", "i": "info gain"}[self.show]
             keys.insert(3, f"Q / I   Q* / info-gain view (now {view})")
@@ -376,6 +388,7 @@ class WatchApp(BoardApp):
                            (x, y + 94 + 24 * i), TEXT, self.small_font)
 
     def run(self, delay_ms: int = 600):
+        """Watch until the window closes (returns False) or M is pressed (True)."""
         self.running = True
         try:
             while self.running:
@@ -390,7 +403,9 @@ class WatchApp(BoardApp):
                     self.clock.tick(60)
         finally:
             self.save_solved()
-            pygame.quit()
+            if not self.go_menu:
+                pygame.quit()
+        return self.go_menu
 
 
 def main(argv=None):
