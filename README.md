@@ -116,9 +116,10 @@ It is a separate package, so the other agents do not load PyTorch. Results on th
 | DQN-C (residual on density) | 46.05 | 7.33 | 62 | +1.41 ± 0.46 | 2.7 | 14 min |
 | DQN-A (board only) | 53.00 | 10.17 | 97 | +8.35 ± 0.54 | 1.4 | 12 min |
 
-On 4×4 the historical board-only DQN final checkpoint reaches 8.924 shots in
-75 s of training, and the density + parity DQN (D) 8.814. Exact random-tie
-probability density is 8.909; the Bellman optimum is 8.746. On 10×10, D is level
+On 4×4, over three training seeds each (exact, `final.pt`), the board-only DQN
+(A) averages 8.871 shots (8.833–8.924) and the density + parity DQN (D) 8.817
+(8.788–8.848); D also learns faster (9.25 against 9.78 after 10k games). Exact
+random-tie probability density is 8.909; the Bellman optimum is 8.746. On 10×10, D is level
 with B (+0.08 ± 0.33 shots, paired). These historical runs use different training budgets from the
 matched comparison below. See [docs/design_dqn.md](docs/design_dqn.md).
 
