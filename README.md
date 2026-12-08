@@ -15,6 +15,16 @@ This project uses [uv](https://docs.astral.sh/uv/) so everyone shares the same e
    uv will download Python 3.12, create `.venv/`, and install the locked dependencies automatically.
    For the 10×10 board: `uv run python -m battleship.ui --board classic`.
 
+   The game opens on a title screen: **Play** (you take the shots), **Watch an agent**
+   and **Versus** (two players race to sink each other's fleet, one shot each in turn;
+   any two agents, or you against one). The board size is set there too. Watch and
+   Versus open a roster of every agent and every trained model found on disk, each
+   with its average shots, and a panel that describes the one you are on. Learned
+   agents load their saved model, so nothing is retrained; one that has not been
+   trained yet, or cannot play on this board, says why. In a game, **M** returns to
+   the menu. `--hand` skips the menu and plays by hand; `--agent NAME` skips it and
+   watches an agent.
+
 ### Evaluate agents and run tests
 
 ```bash
