@@ -7,6 +7,9 @@ Variants (docs/design_dqn.md, section 5):
     board     A: board planes only, learned from scratch
     density   B: board planes + the probability-density map as an input
     residual  C: B, plus Q = c * density + network (starts as probability density)
+    density-parity  D: B + the parity map (the proposal's "ship-placement and
+                    parity maps" version)
+    parity    E: board planes + the parity map only (to separate the two maps)
 
 Validation boards: on 10x10 seeds 100000+ (the final benchmark uses seeds
 0-1999, so they never overlap); on 4x4 all 264 layouts, which give the exact
@@ -32,7 +35,9 @@ from battleship.dqn.train import TrainConfig, default_device, eval_layouts, trai
 
 BOARDS = {"mini": MINI, "classic": CLASSIC}
 VARIANTS = {"board": {}, "density": {"use_density": True},
-            "residual": {"use_density": True, "residual": 1.0}}
+            "residual": {"use_density": True, "residual": 1.0},
+            "density-parity": {"use_density": True, "use_parity": True},
+            "parity": {"use_parity": True}}
 VALIDATION_SEED = 100_000
 
 

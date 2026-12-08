@@ -96,7 +96,7 @@ def _q(model: QNet, board, remaining, dens, config: GameConfig):
     net = model.net
     if dens is not None:
         dens = dens.float()
-    x = encode(board, remaining, config, dens if net.use_density else None)
+    x = encode(board, remaining, config, dens if net.use_density else None, net.use_parity)
     return model(x, board == 0, dens)
 
 
