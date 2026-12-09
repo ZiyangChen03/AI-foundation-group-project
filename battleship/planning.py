@@ -38,12 +38,8 @@ Three shortcuts keep V* fast without changing it:
     the best value found.
 """
 
-import gzip
-import hashlib
-import pickle
 from functools import cache
 from math import log2
-from pathlib import Path
 
 from .belief import Belief, _table
 from .config import GameConfig
@@ -249,64 +245,3 @@ class Planner:
 def planner(config: GameConfig) -> Planner:
     """The shared planner for ``config``; its tables fill up as it is used."""
     return Planner(config)
-
-
-# --- solved tables on disk ----------------------------------------------------
-#
-# Solving V* for the 4 x 4 board takes about 10 s and gives the same table every
-# time, so the game client keeps it in .cache/planner/ (ignored by git) and
-# reads it back in a fraction of a second on the next launch. The file is a
-# local cache written by this code, never something downloaded or shared.
-
-CACHE_DIR = Path(__file__).resolve().parents[1] / ".cache" / "planner"
-_CACHE_VERSION = 1
-
-
-def _cache_path(config: GameConfig, directory: Path | None = None) -> Path:
-    fleet = "-".join(map(str, config.fleet))
-    sunk = "reveal" if config.reveal_sunk_cells else "hidden"
-    return (directory or CACHE_DIR) / f"{config.size}x{config.size}_{fleet}_{sunk}.pkl.gz"
-
-
-def _fingerprint(plan: Planner) -> str:
-    # Beliefs are bitmasks over the layout order, so a saved table only fits
-    # the same layouts in the same order.
-    return hashlib.sha256(repr(plan.table.masks).encode()).hexdigest()
-
-
-def load_solved(config: GameConfig, directory: Path | None = None) -> bool:
-    """Fill the shared planner's tables from disk. False if there is no usable
-    file (missing, from another version, or for other layouts)."""
-    plan = planner(config)
-    path = _cache_path(config, directory)
-    try:
-        with gzip.open(path, "rb") as f:
-            saved = pickle.load(f)
-    except (OSError, EOFError, pickle.UnpicklingError):
-        return False
-    if (not isinstance(saved, dict) or saved.get("version") != _CACHE_VERSION
-            or saved.get("fingerprint") != _fingerprint(plan)):
-        return False
-    plan._optimal.update(saved["optimal"])
-    plan._greedy.update(saved["greedy"])
-    return True
-
-
-def save_solved(config: GameConfig, directory: Path | None = None) -> Path:
-    """Write the shared planner's tables (everything solved so far) to disk."""
-    plan = planner(config)
-    path = _cache_path(config, directory)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    data = {"version": _CACHE_VERSION, "fingerprint": _fingerprint(plan),
-            "optimal": plan._optimal, "greedy": plan._greedy}
-    partial = path.with_suffix(".tmp")
-    with gzip.open(partial, "wb", compresslevel=6) as f:
-        pickle.dump(data, f, protocol=pickle.HIGHEST_PROTOCOL)
-    partial.replace(path)                     # never leave a half-written file
-    return path
-
-
-def solved_size(config: GameConfig) -> int:
-    """How many beliefs the shared planner has values for."""
-    plan = planner(config)
-    return len(plan._optimal) + len(plan._greedy)

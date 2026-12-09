@@ -225,6 +225,3 @@ results/comparison_training/
 results/comparison_smoke/
 battleship/q_learning/artifacts/
 results/belief_q/*.json.gz
-
-# Solved planner tables the game client keeps between launches
-.cache/

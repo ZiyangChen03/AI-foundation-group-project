@@ -29,10 +29,6 @@ games stay in step mode. --show q and --show i start in step mode (A plays on
 by itself). Keys: Space or Right = fire one shot, A = pause / play, H =
 show/hide the hidden ships, Q = Q* view, I = information-gain view (press again
 for P(ship)), N = new game, Esc = quit.
-
-The optimal and rollout agents solve the belief-state MDP on their first move
-(about 10 s on 4 x 4). The solved table is saved in .cache/planner/ and read
-back on the next launch, so that wait happens only once per machine.
 """
 
 import argparse
@@ -41,9 +37,7 @@ from math import log2
 
 import pygame
 
-from . import planning
 from .agents import BeliefAgent, HuntTargetAgent, ProbabilityDensityAgent, RandomAgent
-from .agents.belief import _exact_is_practical
 from .belief import Belief
 from .config import CLASSIC, MINI, GameConfig, label
 from .env import BattleshipEnv, Result
@@ -75,11 +69,6 @@ class WatchApp(BoardApp):
                                    f"{config.size} x {config.size}")
         self.agent_name = agent_name
         self.agent = AGENTS[agent_name]()
-        # A solved planner table saved by an earlier launch replaces the solve.
-        self.exact = _exact_is_practical(config)
-        self.solved = self.exact and planning.load_solved(config)
-        # Beliefs already on disk; anything solved beyond them is saved on exit.
-        self.saved_size = planning.solved_size(config) if self.solved else 0
         self.seed = seed
         self.step_mode = step_mode            # one shot per key press or click
         self.auto = auto and not step_mode
@@ -100,33 +89,18 @@ class WatchApp(BoardApp):
         self.agent.new_game(self.config, random.Random(f"agent:{seed}"))
         self.last = ("Space or click the board: next shot" if self.step_mode
                      else "Space: one shot   A: pause / play")
-        solves = getattr(self.agent, "planner", "greedy") in ("optimal", "rollout") or self.show != "p"
-        if solves and not self.solved:
+        if getattr(self.agent, "planner", "greedy") in ("optimal", "rollout") or self.show != "p":
             self.solving_notice()
         self.plan_next()
-        if solves and self.exact and not self.solved:
-            self.solved = True
-            self.save_solved()
 
     def solving_notice(self) -> None:
         # The first optimal decision solves the belief-state MDP, which takes a
         # while; say so instead of showing a frozen window.
-        if self.solved:
-            return
         self.screen.fill(BG)
         self.label("Solving the belief-state MDP...", (40, 300), font=self.title_font)
-        self.label("about 10 seconds, once: it is saved for the next launch", (40, 350), MUTED)
+        self.label("about 10-30 seconds, only once", (40, 350), MUTED)
         pygame.display.flip()
         pygame.event.pump()
-
-    def save_solved(self) -> None:
-        """Write the planner's table to disk if this session solved new beliefs."""
-        if self.exact and planning.solved_size(self.config) > self.saved_size:
-            try:
-                planning.save_solved(self.config)
-                self.saved_size = planning.solved_size(self.config)
-            except OSError:                  # read-only folder: just solve again next time
-                pass
 
     def plan_next(self) -> None:
         """Ask the agent for its next shot and read its belief for display."""
@@ -180,7 +154,6 @@ class WatchApp(BoardApp):
             if not self.game.done:
                 self.solving_notice()
                 self.q = self.read_q()
-                self.solved = self.solved or self.exact
                 self.info = self.read_info() if kind == "i" else None
 
     def read_belief(self):
@@ -408,7 +381,6 @@ class WatchApp(BoardApp):
                     self.render()
                     self.clock.tick(60)
         finally:
-            self.save_solved()
             pygame.quit()
 
 
@@ -436,9 +408,8 @@ def main(argv=None):
     pomdp = ("belief", "rollout", "optimal", "infogain")
     if args.show != "p" and (args.board == "classic" or args.agent not in pomdp):
         parser.error(f"--show {args.show} needs a POMDP agent ({', '.join(pomdp)}) on --board mini")
-    solving = args.agent in ("optimal", "rollout") or args.show != "p"
-    if solving and not planning._cache_path(config).exists():
-        print("Solving the belief-state MDP for this board (about 10 s; saved for next time)...")
+    if args.agent in ("optimal", "rollout") or args.show != "p":
+        print("Solving the belief-state MDP for this board (about 10-30 s, once)...")
     step_mode = args.step or (args.show != "p" and not args.auto)
     WatchApp(config, args.agent, args.seed, show=args.show, step_mode=step_mode).run(args.delay)
 
