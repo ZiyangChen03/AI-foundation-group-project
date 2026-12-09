@@ -72,6 +72,10 @@ uv run scripts/show_q_values.py --play 12    # the same numbers in the terminal,
 uv run scripts/verify_belief.py              # checks for the POMDP agent (~5 min)
 ```
 
+The optimal and rollout agents solve the 4×4 belief-state MDP on their first move
+(about 10 s). The game client saves that solved table in `.cache/planner/` (ignored
+by git) and reads it back on the next launch in under a second.
+
 `evaluate_all.py` includes `BeliefAgent` on 4×4 (fast). On 10×10 it takes ~60 ms per
 shot, so it is left out unless you pass `--belief`.
 
