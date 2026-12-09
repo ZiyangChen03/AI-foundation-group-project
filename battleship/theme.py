@@ -45,7 +45,6 @@ CELL = SEA
 
 # --- type ------------------------------------------------------------------------
 FAMILY = "bahnschrift,segoeuisemibold,segoeui,helveticaneue,arial"
-HERO = 56                    # the game title on the title screen only
 DISPLAY, TITLE, BODY, LABEL, CAPTION = 30, 19, 16, 14, 12
 
 # --- spacing and shape -------------------------------------------------------------
@@ -86,14 +85,8 @@ def text(screen, words, position, color=TEXT, size=BODY, bold=False, anchor="top
     return rect
 
 
-def button(screen, rect, words, mouse=None, enabled=True, secondary=False):
-    """A brass push button; ``secondary`` is an outlined one (Back)."""
-    if secondary:
-        hover = mouse is not None and rect.collidepoint(mouse)
-        pygame.draw.rect(screen, SURFACE_HOVER if hover else BG, rect, border_radius=RADIUS)
-        pygame.draw.rect(screen, BORDER if not hover else MUTED, rect, width=1, border_radius=RADIUS)
-        text(screen, words, rect.center, TEXT, BODY, True, "center")
-        return
+def button(screen, rect, words, mouse=None, enabled=True):
+    """A brass push button, or an outlined one when it cannot be pressed."""
     if enabled:
         hover = mouse is not None and rect.collidepoint(mouse)
         pygame.draw.rect(screen, ACCENT_HOVER if hover else ACCENT, rect, border_radius=RADIUS)
