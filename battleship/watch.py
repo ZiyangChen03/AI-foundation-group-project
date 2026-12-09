@@ -46,10 +46,9 @@ from .agents import BeliefAgent, HuntTargetAgent, ProbabilityDensityAgent, Rando
 from .agents.belief import _exact_is_practical
 from .belief import Belief
 from .config import CLASSIC, MINI, GameConfig, label
-from .env import BattleshipEnv, CellState, Result
+from .env import BattleshipEnv, Result
 from .planning import planner
-from . import theme
-from .ui import ACCENT, BG, MUTED, TEXT, BoardApp
+from .ui import ACCENT, BG, MUTED, PANEL, TEXT, BoardApp
 
 AGENTS = {
     "belief": lambda: BeliefAgent(),
@@ -60,6 +59,10 @@ AGENTS = {
     "hunt": lambda: HuntTargetAgent(parity=True),
     "random": RandomAgent,
 }
+
+
+def _mix(low: str, high: str, t: float) -> pygame.Color:
+    return pygame.Color(low).lerp(pygame.Color(high), max(0.0, min(1.0, t)))
 
 
 class WatchApp(BoardApp):
@@ -86,6 +89,7 @@ class WatchApp(BoardApp):
         self.show = show
         self.q = None                     # Q*(b, a) per square, in the Q* and info views
         self.info = None                  # information gain per square, in the info view
+        self.cell_font = pygame.font.SysFont("Segoe UI", 15 if config.size <= 6 else 11)
         self.new_game(seed)
 
     # --- game flow -------------------------------------------------------------
@@ -93,7 +97,6 @@ class WatchApp(BoardApp):
     def new_game(self, seed: int) -> None:
         self.seed = seed
         self.observation = self.game.reset(seed=seed)
-        self.fresh = None
         self.agent.new_game(self.config, random.Random(f"agent:{seed}"))
         self.last = ("Space or click the board: next shot" if self.step_mode
                      else "Space: one shot   A: pause / play")
@@ -197,7 +200,6 @@ class WatchApp(BoardApp):
         self.agent.observe(before, self.target, result)
         self.observation = result.observation
         shot = result.shot
-        self.fresh = (shot.cell, pygame.time.get_ticks(), shot.result is not Result.MISS)
         words = {Result.MISS: "miss", Result.HIT: "hit",
                  Result.SUNK: f"sunk a {shot.sunk_length}-ship"}
         self.last = f"Shot {self.observation.num_shots}: {label(shot.cell, self.config)} {words[shot.result]}"
@@ -236,51 +238,68 @@ class WatchApp(BoardApp):
 
     # --- drawing ----------------------------------------------------------------
 
-    def overlay(self):
-        """The wash drawn on each untried square: info gain, Q* or P(ship)."""
-        obs, out = self.observation, {}
-        untried = [c for c in range(self.config.num_cells) if obs.board[c] is CellState.UNKNOWN]
-        if self.info is not None:
-            spread = self.info["best"] - self.info["worst"]
-            for c in untried:
-                bits = self.info["bits"].get(c)
-                if bits is not None:
-                    f = 1.0 if spread == 0 else (bits - self.info["worst"]) / spread
-                    out[c] = (theme.INFO, f, f"{bits:.3f}")       # brightest = most bits
-        elif self.q is not None:
-            spread = self.q["worst"] - self.q["best"]
-            for c in untried:
-                qv = self.q["q"][c]
-                f = 1.0 if spread == 0 else (self.q["worst"] - qv) / spread
-                out[c] = (theme.HEAT, f, f"{qv:.3f}")             # brightest = lowest Q*
-        elif self.heat is not None:
-            for c in untried:
-                p = self.heat[c]
-                if p > 0:
-                    out[c] = (theme.HEAT, p, f"{100 * p:.0f}")
-        return out
-
     def render(self):
-        size, obs, s = self.config.size, self.observation, self.screen
-        s.fill(BG)
-        title_size = theme.DISPLAY
-        while title_size > theme.TITLE and theme.font(title_size, True).size(self.agent_name)[0] > self.WIDTH - 80:
-            title_size -= 2
-        theme.text(s, self.agent_name, (40, 24), theme.TEXT, title_size, True, width=self.WIDTH - 80)
+        size, obs = self.config.size, self.observation
+        self.screen.fill(BG)
+        self.label("WATCHING  " + self.agent_name.upper(), (40, 25), font=self.title_font)
+        if self.step_mode:
+            self.label("one shot at a time", (520, 40), ACCENT, self.font)
         reveal = "sunk ships revealed" if self.config.reveal_sunk_cells else "sunk ships hidden"
-        pace = "one shot at a time" if self.step_mode else "playing on its own"
-        theme.text(s, f"Watching, {pace}  ·  {size} × {size}  ·  ships "
-                      f"{', '.join(map(str, self.config.fleet))}  ·  {reveal}  ·  board {self.seed}",
-                   (40, 64), MUTED, theme.LABEL, width=self.WIDTH - 80)
-        self.status_line((40, 112))
-        self.art.draw(s, obs.board, self.game._layout, pygame.time.get_ticks(),
-                      show_ships=self.show_ships, overlay=self.overlay(), target=self.target,
-                      fresh=self.fresh_shot())
+        self.label(f"{size} x {size} / ships {', '.join(map(str, self.config.fleet))} / "
+                   f"{reveal} / board seed {self.seed}", (40, 77), MUTED, self.small_font)
+        self.label(f"Shots: {obs.num_shots}", (40, 122))
+        self.label(f"Ships left: {len(obs.remaining_ship_lengths)} / {len(self.config.fleet)}",
+                   (265, 122))
+        offset = self.cell_size / 2
+        for col in range(size):
+            self.label(chr(65 + col), (self.GRID_LEFT + col * self.pitch + offset, 172),
+                       MUTED, center=True)
+        for row in range(size):
+            self.label(str(row + 1), (55, self.GRID_TOP + row * self.pitch + offset),
+                       MUTED, center=True)
+        colors = {"?": PANEL, "o": "#30465b", "x": "#b35542", "#": "#237d70"}
+        radius = max(3, round(9 * self.marker_scale))
+        hidden = {c for ship in self.game._layout for c in ship.cells} if self.show_ships else set()
+        for cell, rect in enumerate(self.cells):
+            state = obs.board[cell]
+            color = colors[state.value]
+            p = qv = bits = None
+            if state.value == "?" and self.info is not None:
+                bits = self.info["bits"].get(cell)
+                if bits is not None:
+                    spread = self.info["best"] - self.info["worst"]
+                    t = 1.0 if spread == 0 else (bits - self.info["worst"]) / spread
+                    color = _mix(PANEL, "#5fb0e0", t)      # brightest = most bits
+            elif state.value == "?" and self.q is not None:
+                qv = self.q["q"][cell]
+                spread = self.q["worst"] - self.q["best"]
+                t = 1.0 if spread == 0 else (self.q["worst"] - qv) / spread
+                color = _mix(PANEL, "#e0a43a", t)          # brightest = lowest Q*
+            elif state.value == "?" and self.heat is not None:
+                p = self.heat[cell]
+                color = _mix(PANEL, "#e0a43a", p)
+            pygame.draw.rect(self.screen, color, rect, border_radius=radius)
+            if cell in hidden and state.value == "?":
+                pygame.draw.rect(self.screen, TEXT, rect, width=2, border_radius=radius)
+            if bits is not None:
+                self.label(f"{bits:.3f}", rect.center, BG if t > 0.55 else TEXT,
+                           self.cell_font, center=True)
+            elif qv is not None:
+                self.label(f"{qv:.3f}", rect.center, BG if t > 0.55 else TEXT,
+                           self.cell_font, center=True)
+            elif p is not None and p > 0:
+                self.label(f"{100 * p:.0f}", rect.center, BG if p > 0.55 else TEXT,
+                           self.cell_font, center=True)
+            self.draw_marker(state, rect.center, self.marker_scale)
+            if cell == self.target:
+                pygame.draw.rect(self.screen, ACCENT, rect.inflate(6, 6), width=3,
+                                 border_radius=radius + 2)
         self.render_panel()
-        theme.text(s, self.last, (self.GRID_LEFT + self.GRID_SIZE // 2, 598),
-                   ACCENT if self.game.done else TEXT, theme.BODY, self.game.done, "center",
-                   width=self.GRID_SIZE + 60)
-        self.draw_buttons("New game  (N)")
+        self.label(self.last, (260, 596), ACCENT if self.game.done else TEXT, self.font,
+                   center=True)
+        pygame.draw.rect(self.screen, ACCENT, self.new_game_button, border_radius=9)
+        self.label("New game  (N)", self.new_game_button.center, BG, self.button_font,
+                   center=True)
         pygame.display.flip()
 
     def render_panel(self):
