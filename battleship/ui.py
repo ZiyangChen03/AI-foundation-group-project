@@ -1,13 +1,11 @@
-"""Pygame front end: a start menu, playing by hand, and watching agents.
+"""Pygame front end for playing Battleship by hand.
 
-    uv run battleship_4x4.py                     # start menu (4 x 4 selected)
-    uv run python -m battleship.ui --board classic   # start menu, 10 x 10 selected
-    uv run battleship_4x4.py --hand              # skip the menu and play by hand
-    uv run battleship_4x4.py --agent belief      # skip the menu and watch an agent
+    uv run battleship_4x4.py                     # 4 x 4
+    uv run python -m battleship.ui --board classic   # 10 x 10
+    uv run battleship_4x4.py --agent belief      # watch the POMDP agent play instead
 
-The menu (battleship/menu.py) lists every agent and saved model, in Solo (one
-player) or Versus (two players race, battleship/versus.py); M or the Menu
-button in a game goes back to it.
+The board is drawn as open sea with ships and pegs (battleship/art.py), in the
+colors and type of battleship/theme.py.
 """
 
 import argparse
@@ -43,9 +41,7 @@ class BoardApp:
         self.art = BoardArt(config, self.GRID_LEFT, self.GRID_TOP, self.GRID_SIZE)
         self.pitch = self.art.pitch
         self.cells = self.art.cells
-        self.new_game_button = pygame.Rect(40, 668, 290, 46)
-        self.menu_button = pygame.Rect(342, 668, 138, 46)
-        self.go_menu = False                # leave the game for the start menu
+        self.new_game_button = pygame.Rect(40, 668, 440, 46)
         self.game = BattleshipEnv(config)
         self.observation = self.game.observation()
         self.message = 'Click a square to fire.'
@@ -74,14 +70,10 @@ class BoardApp:
         elif event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
                 self.running = False
-            elif event.key == pygame.K_m:
-                self.back_to_menu()
             elif event.key == pygame.K_r:
                 self.restart()
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            if self.menu_button.collidepoint(event.pos):
-                self.back_to_menu()
-            elif self.new_game_button.collidepoint(event.pos):
+            if self.new_game_button.collidepoint(event.pos):
                 self.restart()
             else:
                 for action, rect in enumerate(self.cells):
@@ -89,13 +81,9 @@ class BoardApp:
                         self.fire(action)
                         break
 
-    def back_to_menu(self):
-        self.go_menu, self.running = True, False
-
     def draw_buttons(self, new_game_text, mouse=None):
         mouse = mouse or pygame.mouse.get_pos()
         t.button(self.screen, self.new_game_button, new_game_text, mouse)
-        t.button(self.screen, self.menu_button, 'Menu  (M)', mouse)
 
     def label(self, text, position, color=TEXT, font=None, center=False):
         surface = (font or self.font).render(text, True, color)
@@ -157,7 +145,6 @@ class BoardApp:
         pygame.display.flip()
 
     def run(self):
-        """Play until the window closes (returns False) or M is pressed (True)."""
         self.running = True
         try:
             while self.running:
@@ -167,40 +154,14 @@ class BoardApp:
                     self.render()
                     self.clock.tick(60)
         finally:
-            if not self.go_menu:
-                pygame.quit()
-        return self.go_menu
-
-
-def launch(board='mini', step=False):
-    """The start menu, then the chosen game; M in a game comes back here."""
-    from .menu import MenuApp
-    from .versus import VersusApp
-    from .watch import WatchApp
-    screen = 'title'
-    while True:
-        picked = MenuApp(board, step, screen).run()
-        if picked is None:
             pygame.quit()
-            return
-        board, step, screen = picked.board, picked.step, picked.screen
-        if picked.mode == 'versus':
-            app = VersusApp(picked.config, picked.names, picked.agents, step_mode=step)
-        elif picked.choice.human:
-            app = BoardApp(picked.config)
-        else:
-            app = WatchApp(picked.config, picked.choice.name, seed=0, agent=picked.agent,
-                           step_mode=step)
-        if not app.run():
-            return
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Play Battleship by hand, or watch an agent '
                                                  'play with --agent (see battleship/watch.py).')
     parser.add_argument('--board', choices=('mini', 'classic'), default='mini')
-    parser.add_argument('--agent', help='skip the menu and watch this agent, e.g. belief or optimal')
-    parser.add_argument('--hand', action='store_true', help='skip the menu and play by hand')
+    parser.add_argument('--agent', help='watch this agent instead, e.g. belief or optimal')
     args, rest = parser.parse_known_args(argv)
     if args.agent:
         from . import watch
@@ -208,10 +169,7 @@ def main(argv=None):
         return
     if rest:
         parser.error(f'unrecognized arguments: {" ".join(rest)}')
-    if args.hand:
-        BoardApp(MINI if args.board == 'mini' else CLASSIC).run()
-    else:
-        launch(args.board)
+    BoardApp(MINI if args.board == 'mini' else CLASSIC).run()
 
 
 if __name__ == '__main__':
