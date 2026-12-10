@@ -1,7 +1,9 @@
-"""Looks: the same game drawn in its own look, picked on the THEME screen.
+"""Looks: the same game drawn two ways, picked on the THEME screen.
 
     default   the chart room: steel, brass and open sea, in a ship's-bridge
               console that fills a wide screen
+    cyber     a neon combat net: acid yellow for you and the interface, hot
+              red for the enemy and damage, cyan for scans
 
 A look is a ``Skin``. It sets the colors and shapes (``theme.apply``), picks
 the fonts, decides where the game sits in the window and what fills the rest
@@ -23,8 +25,8 @@ from ... import theme as t
 from .. import gfx
 
 FONTS = Path(__file__).resolve().parent.parent / "fonts"
-NAMES = ("default",)
-LABELS = {"default": "STANDARD"}
+NAMES = ("default", "cyber")
+LABELS = {"default": "STANDARD", "cyber": "CYBER"}
 WIDTH, HEIGHT = 960, 720
 
 
