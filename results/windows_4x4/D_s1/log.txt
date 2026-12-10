@@ -1,0 +1,13 @@
+mini board: NetConfig(channels=32, layers=2, use_density=False, residual=0.0, kernel=3, blocks=True)  TrainConfig(games=100000, parallel=256, batch=256, replay_ratio=8, buffer=200000, learn_start=5000, lr=0.0003, gamma=1.0, target_every=1000, eps_start=1.0, eps_end=0.02, eps_fraction=0.3, double=True, grad_clip=10.0, eval_every=10000, seed=1, device='mps')
+games       0  eval  14.06 ± 0.27  train    nan  eps 1.000  loss nan       1s
+games   10004  eval  12.65 ± 0.31  train  13.92  eps 0.673  loss 0.033      22s
+games   20000  eval  12.57 ± 0.32  train  13.32  eps 0.347  loss 0.089      41s
+games   30015  eval  12.66 ± 0.33  train  12.81  eps 0.020  loss 0.114      60s
+games   40011  eval  12.54 ± 0.35  train  12.57  eps 0.020  loss 0.153      78s
+games   50016  eval  12.51 ± 0.34  train  12.41  eps 0.020  loss 0.195      96s
+games   60013  eval  12.48 ± 0.34  train  12.44  eps 0.020  loss 0.214     114s
+games   70019  eval  12.48 ± 0.33  train  12.49  eps 0.020  loss 0.223     133s
+games   80017  eval  12.47 ± 0.33  train  12.55  eps 0.020  loss 0.230     151s
+games   90016  eval  12.50 ± 0.33  train  12.50  eps 0.020  loss 0.225     169s
+games  100015  eval  12.44 ± 0.33  train  12.45  eps 0.020  loss 0.220     187s
+done in 3.1 min; best validation 12.436 at 100015 games; final 12.436

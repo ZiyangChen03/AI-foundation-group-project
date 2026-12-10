@@ -228,3 +228,14 @@ results/belief_q/*.json.gz
 
 # Solved planner tables the game client keeps between launches
 .cache/
+
+# macOS folder metadata
+.DS_Store
+
+# LaTeX build files
+*.aux
+*.out
+*.synctex.gz
+
+# Window experiment: best.pt is picked on the 4x4 test layouts and never reported
+results/windows_4x4/*/best.pt

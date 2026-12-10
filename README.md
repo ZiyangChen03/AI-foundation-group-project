@@ -73,14 +73,17 @@ stays at 8.91. Design, verification and 10×10 results:
 Watch an agent play, with its belief shown on the board:
 
 ```bash
-uv run battleship_4x4.py --agent belief      # or optimal, rollout, density, hunt, random
-uv run battleship_4x4.py --agent optimal --show q   # Q* (expected shots left) on each square,
-                                                    # one shot per Space / click (--auto: play on)
-uv run battleship_4x4.py --agent belief --step      # any agent, one shot at a time
-uv run battleship_4x4.py --agent infogain --show i  # information gain (bits) on each square
-uv run scripts/show_q_values.py --play 12    # the same numbers in the terminal, move by move
+uv run battleship_4x4.py                     # start menu: play, watch an agent or saved model, versus
+uv run battleship_4x4.py --agent optimal     # skip the menu: belief, optimal, rollout, infogain,
+                                             # density, hunt or random
+uv run battleship_4x4.py --board classic --agent belief   # the same on 10×10
+uv run scripts/show_q_values.py --play 12    # Q* for every square in the terminal, move by move
 uv run scripts/verify_belief.py              # checks for the POMDP agent (~5 min)
 ```
+
+Keys while watching: `Space` one shot, `A` pause / play, `Q` Q* (expected shots
+left) on each square, `I` information gain in bits, `H` show the hidden ships,
+`N` new game, `M` start menu, `Esc` quit.
 
 The optimal and rollout agents solve the 4×4 belief-state MDP on their first move
 (about 10 s). The game client saves that solved table in `.cache/planner/` (ignored
@@ -150,6 +153,32 @@ Design and results: [docs/design_dqn.md](docs/design_dqn.md). Beginner tutorial:
 The existing PDF predates the corrections in #20 and has not been rebuilt here.
 Use the design document for the corrected 4×4 numbers. PyTorch is an optional
 extra; non-DQN code does not require it.
+
+#### Smaller windows on 4×4
+
+On 4×4 the longest ship has 3 squares, so each square needs only a 5×5 view, not
+the 9×9 the 10×10 network sees. Following a suggestion by our TA, we compared four
+networks, five seeds each, by exact mean shots over all 264 layouts:
+
+| Network | Weights | Shots (mean ± sd) |
+|---|---|---|
+| A: four 3×3 layers (current) | 34,626 | 8.914 ± 0.055 |
+| B: two 3×3 layers | 16,130 | 8.886 ± 0.043 |
+| C: four 2×2 layers, alternating direction | 17,826 | 8.880 ± 0.078 |
+| D: 2×2 blocks, no overlap | 7,842 | 12.607 ± 0.162 |
+
+Overlapping 2×2 windows play as well as the current network with half the weights;
+B shows the gain comes from the smaller view, not the window's shape; and D shows
+the windows must overlap so that each square keeps its own score.
+
+```bash
+uv run --extra dqn scripts/train_windows_4x4.py            # all 20 runs, ~30 min on a laptop
+uv run --extra dqn scripts/train_dqn.py --board mini --layers 4 --kernel 2   # one run of C
+```
+
+Proposal: [report/dqn_proposal.pdf](report/dqn_proposal.pdf). Results:
+[report/dqn_report_2.pdf](report/dqn_report_2.pdf) and
+[results/windows_4x4/summary.md](results/windows_4x4/summary.md).
 
 ### Complete 4×4 comparison
 

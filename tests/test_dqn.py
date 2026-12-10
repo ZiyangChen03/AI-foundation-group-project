@@ -187,3 +187,70 @@ def test_parity_variant_trains_on_4x4():
                         log=lambda _: None)
     assert rows[-1]["eval_mean"] < rows[0]["eval_mean"] - 1
     assert play_greedy(model, MINI, layouts[:20], "cpu").shape == (20,)
+
+def _view(net: NetConfig, size: int = 11) -> torch.Tensor:
+    """Input squares that can change the centre square's advantage (size x size bools)."""
+    model = QNet(net)
+    with torch.no_grad():                    # positive weights: no ReLU is ever zero,
+        for p in model.parameters():         # so the gradient's support is the full view
+            p.fill_(0.1)
+    x = torch.ones(1, net.in_planes, size, size, requires_grad=True)
+    a = model.advantage(model.body(x))
+    a[0, 0, size // 2, size // 2].backward()
+    return x.grad[0].abs().sum(0) > 0
+
+
+def _square(size: int, centre: int, half: int) -> torch.Tensor:
+    view = torch.zeros(size, size, dtype=torch.bool)
+    view[centre - half:centre + half + 1, centre - half:centre + half + 1] = True
+    return view
+
+
+@pytest.mark.parametrize("net, half", [(NetConfig(8, 4), 4), (NetConfig(8, 2), 2),
+                                       (NetConfig(8, 4, kernel=2), 2),
+                                       (NetConfig(8, 2, kernel=2), 1)])
+def test_windows_see_a_centred_square(net, half):
+    assert torch.equal(_view(net), _square(11, 5, half))
+
+
+def test_two_by_two_windows_keep_the_board_size_and_fewer_weights():
+    x = torch.zeros(3, 9, 4, 4)
+    three, two = QNet(NetConfig(32, 4)), QNet(NetConfig(32, 4, kernel=2))
+    assert two.body(x).shape == three.body(x).shape == (3, 32, 4, 4)
+    count = lambda m: sum(p.numel() for p in m.body.parameters())
+    assert count(two) < count(three)
+
+
+@pytest.mark.parametrize("size", [4, 5])
+def test_blocks_share_everything_but_their_own_input(size):
+    torch.manual_seed(0)
+    model = QNet(NetConfig(8, 3, blocks=True))
+    x = torch.rand(2, 9, size, size)
+    assert model.body(x).shape == (2, 8, size, size)
+    x2 = x.clone()
+    x2[:, :, 0, 0] += 1.0                    # change one square of the top-left block
+    changed = (model.body(x2) - model.body(x)).abs().sum((0, 1)) > 0
+    block = torch.zeros(size, size, dtype=torch.bool)
+    block[:2, :2] = True
+    assert not changed[~block].any()         # nothing outside that block moves
+
+
+def test_checkpoints_without_window_fields_still_load(tmp_path):
+    from dataclasses import asdict
+    from battleship.dqn import model as qmodel
+    model = QNet(NetConfig(8, 2))
+    qmodel.save(tmp_path / "m.pt", model, MINI)
+    data = torch.load(tmp_path / "m.pt", weights_only=True)
+    for field in ("kernel", "blocks"):
+        del data["net"][field]               # as saved before these options existed
+    torch.save(data, tmp_path / "old.pt")
+    loaded, _, _ = qmodel.load(tmp_path / "old.pt")
+    assert asdict(loaded.net) == asdict(NetConfig(8, 2))
+
+
+@pytest.mark.parametrize("net", [NetConfig(8, 4, kernel=2), NetConfig(8, 3, blocks=True)])
+def test_window_variants_play_legal_games(net):
+    agent = DQNAgent(QNet(net), MINI)
+    for layout in list(all_layouts(MINI))[:5]:
+        result = play_solo(agent, MINI, layout=layout)
+        assert result.num_shots <= MINI.num_cells

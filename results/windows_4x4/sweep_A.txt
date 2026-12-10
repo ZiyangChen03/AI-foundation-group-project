@@ -1,0 +1,48 @@
+=== A seed 2
+mini board: NetConfig(channels=32, layers=4, use_density=False, residual=0.0, kernel=3, blocks=False)  TrainConfig(games=100000, parallel=256, batch=256, replay_ratio=8, buffer=200000, learn_start=5000, lr=0.0003, gamma=1.0, target_every=1000, eps_start=1.0, eps_end=0.02, eps_fraction=0.3, double=True, grad_clip=10.0, eval_every=10000, seed=2, device='mps')
+games       0  eval  13.66 ± 0.29  train    nan  eps 1.000  loss nan       1s
+games   10023  eval  10.38 ± 0.29  train  13.39  eps 0.673  loss 0.017      22s
+games   20014  eval   9.09 ± 0.20  train  11.25  eps 0.346  loss 0.069      38s
+games   30023  eval   9.02 ± 0.21  train   9.71  eps 0.020  loss 0.116      52s
+games   40030  eval   9.14 ± 0.22  train   9.08  eps 0.020  loss 0.145      66s
+games   50006  eval   9.10 ± 0.21  train   9.05  eps 0.020  loss 0.152      79s
+games   60032  eval   8.86 ± 0.20  train   9.07  eps 0.020  loss 0.151      93s
+games   70004  eval   8.91 ± 0.20  train   9.01  eps 0.020  loss 0.144     106s
+games   80025  eval   9.01 ± 0.21  train   9.00  eps 0.020  loss 0.144     119s
+games   90013  eval   9.00 ± 0.20  train   9.02  eps 0.020  loss 0.139     133s
+games  100024  eval   8.86 ± 0.19  train   8.98  eps 0.020  loss 0.142     146s
+done in 2.4 min; best validation 8.860 at 60032 games; final 8.860
+=== A seed 3
+mini board: NetConfig(channels=32, layers=4, use_density=False, residual=0.0, kernel=3, blocks=False)  TrainConfig(games=100000, parallel=256, batch=256, replay_ratio=8, buffer=200000, learn_start=5000, lr=0.0003, gamma=1.0, target_every=1000, eps_start=1.0, eps_end=0.02, eps_fraction=0.3, double=True, grad_clip=10.0, eval_every=10000, seed=3, device='mps')
+games       0  eval  13.53 ± 0.28  train    nan  eps 1.000  loss nan       0s
+games   10012  eval  10.06 ± 0.29  train  13.37  eps 0.673  loss 0.018      19s
+games   20007  eval   9.08 ± 0.20  train  11.25  eps 0.346  loss 0.072      36s
+games   30009  eval   9.14 ± 0.21  train   9.79  eps 0.020  loss 0.130      50s
+games   40007  eval   8.98 ± 0.21  train   9.12  eps 0.020  loss 0.163      64s
+games   50000  eval   9.00 ± 0.20  train   9.09  eps 0.020  loss 0.170      77s
+games   60005  eval   8.94 ± 0.21  train   9.06  eps 0.020  loss 0.153      90s
+games   70003  eval   8.89 ± 0.19  train   9.00  eps 0.020  loss 0.149     103s
+games   80022  eval   8.90 ± 0.20  train   8.99  eps 0.020  loss 0.149     117s
+games   90005  eval   8.84 ± 0.19  train   8.99  eps 0.020  loss 0.159     130s
+games  100008  eval   8.90 ± 0.20  train   8.91  eps 0.020  loss 0.155     143s
+done in 2.4 min; best validation 8.841 at 90005 games; final 8.898
+=== A seed 4
+mini board: NetConfig(channels=32, layers=4, use_density=False, residual=0.0, kernel=3, blocks=False)  TrainConfig(games=100000, parallel=256, batch=256, replay_ratio=8, buffer=200000, learn_start=5000, lr=0.0003, gamma=1.0, target_every=1000, eps_start=1.0, eps_end=0.02, eps_fraction=0.3, double=True, grad_clip=10.0, eval_every=10000, seed=4, device='mps')
+games       0  eval  13.74 ± 0.31  train    nan  eps 1.000  loss nan       0s
+games   10004  eval   9.58 ± 0.26  train  13.23  eps 0.673  loss 0.015      19s
+games   20009  eval   9.17 ± 0.22  train  11.31  eps 0.346  loss 0.077      36s
+games   30035  eval   9.19 ± 0.22  train   9.74  eps 0.020  loss 0.135      50s
+games   40019  eval   9.21 ± 0.21  train   9.13  eps 0.020  loss 0.160      63s
+games   50019  eval   8.91 ± 0.20  train   9.11  eps 0.020  loss 0.165      76s
+games   60019  eval   8.94 ± 0.20  train   9.06  eps 0.020  loss 0.162      89s
+games   70019  eval   9.04 ± 0.21  train   9.09  eps 0.020  loss 0.161     101s
+games   80005  eval   8.95 ± 0.21  train   9.07  eps 0.020  loss 0.160     114s
+games   90025  eval   8.89 ± 0.20  train   9.03  eps 0.020  loss 0.159     127s
+games  100016  eval   9.00 ± 0.21  train   9.06  eps 0.020  loss 0.149     140s
+done in 2.3 min; best validation 8.886 at 90025 games; final 9.004
+| Version | Network | Weights | Mean shots (exact, per seed) | Mean ± sd over seeds |
+|---|---|---:|---|---:|
+| A | four 3x3 layers | 34,626 | 8.924, 8.886, 8.860, 8.898, 9.004 | 8.914 ± 0.055 |
+| B | two 3x3 layers | 16,130 | 8.902, 8.856, 8.955, 8.864, 8.852 | 8.886 ± 0.043 |
+| C | four 2x2 layers, alternating | 17,826 | 9.019, 8.852, 8.837 | 8.903 ± 0.101 |
+| D | 2x2 blocks, no overlap | 7,842 | 12.739, 12.436, 12.598 | 12.591 ± 0.152 |
