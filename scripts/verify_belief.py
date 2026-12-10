@@ -43,7 +43,7 @@ def check_1_consistency():
     positions = 0
     for config in configs:
         layouts = list(all_layouts(config))
-        for env, before, after, cell in random_histories(config, 5):
+        for _env, before, after, cell in random_histories(config, 5):
             if not before.history:
                 constraints, exact = Constraints(config), Belief.prior(config)
             outcome = observed_outcome(before, after)

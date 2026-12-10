@@ -134,7 +134,6 @@ class PlayerSelectScene(Scene):
                 x = self.GRID_X + c * (self.CARD_W + self.CARD_GAP)
                 self.cards.append((f, pygame.Rect(x, y, self.CARD_W, self.CARD_H), r))
             y += self.CARD_H + self.ROW_GAP
-        self.grid_bottom = y
         mode = session.mode
         self.seats = [1] if mode == VERSUS else [0] if mode == LAB else [0, 1]
         self.locked: dict[int, roster.Player] = {}

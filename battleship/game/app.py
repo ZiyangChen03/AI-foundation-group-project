@@ -222,13 +222,6 @@ class _Screen:
         return False
 
 
-def _texture(renderer, size, quality: str, **kind):
-    """SDL reads the filter hint when a texture is made, so set it first."""
-    from pygame._sdl2.video import Texture
-    os.environ["SDL_RENDER_SCALE_QUALITY"] = quality
-    return Texture(renderer, size, **kind)
-
-
 BLEND_MODES = {"opaque": 0, "alpha": 1, "add": 2}
 
 
@@ -370,12 +363,6 @@ class GameApp:
         def swap():
             if self.stack:
                 self.stack.pop()
-            self.stack.append(scene)
-        self._switch(swap, fade)
-
-    def reset_to(self, scene: Scene, fade: bool = True) -> None:
-        def swap():
-            self.stack.clear()
             self.stack.append(scene)
         self._switch(swap, fade)
 

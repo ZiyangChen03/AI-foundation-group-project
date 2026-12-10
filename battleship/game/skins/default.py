@@ -16,7 +16,6 @@ from ... import theme as t
 from .. import gfx
 from . import HEIGHT, WIDTH, Layer, Layout, Skin, font_sys
 
-STEEL = (12, 21, 28)
 BRASS = (227, 163, 59)
 BRASS_DK = (120, 84, 30)
 FOAM = (169, 184, 195)

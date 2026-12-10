@@ -1,0 +1,29 @@
+name: tests
+
+# Runs the whole test suite, the DQN tests and the game client included, on
+# every pull request and on pushes to main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SDL_VIDEODRIVER: dummy      # the game-client tests draw without a window
+      SDL_AUDIODRIVER: dummy      # and play their sounds into nothing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Install the project and pytest
+        run: uv sync --locked
+      # The lock file resolves PyTorch with its CUDA packages on Linux (several GB).
+      # The tests only need the CPU build, from PyTorch's own index, at the locked version.
+      - name: Install PyTorch (CPU) for the DQN tests
+        run: uv pip install "torch==2.15.0" --index-url https://download.pytorch.org/whl/cpu
+      - name: Run the tests
+        run: uv run --no-sync pytest -q

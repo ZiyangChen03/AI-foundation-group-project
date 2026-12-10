@@ -118,7 +118,7 @@ def test_weighted_belief_matches_bayes_by_hand():
     rng = random.Random(5)
     layouts = list(all_layouts(MINI))
     weights = [rng.random() for _ in layouts]
-    for before, after, cell, env in random_games(MINI, games=5):
+    for before, after, cell, _env in random_games(MINI, games=5):
         if not before.history:
             belief = Belief.prior(MINI, weights)
         belief = belief.update(cell, observed_outcome(before, after))

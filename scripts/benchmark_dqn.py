@@ -37,7 +37,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from battleship import CLASSIC, MINI, CellState, all_layouts, play_solo  # noqa: E402
+from battleship import CLASSIC, MINI, all_layouts, play_solo  # noqa: E402
 from battleship.agents import (BeliefAgent, HuntTargetAgent,  # noqa: E402
                                ProbabilityDensityAgent, RandomAgent)
 

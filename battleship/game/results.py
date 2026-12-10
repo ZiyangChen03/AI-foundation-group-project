@@ -271,7 +271,6 @@ class SoloResults(Scene):
         h = 21 if len(rows) > 10 else 30
         placed = False
         shots = self.tally.shots
-        drawn = 0
         for f in rows + [None]:
             if not placed and (f is None or shots < f.shots):
                 rect = pygame.Rect(x - 6, y, width + 12, h)
@@ -290,4 +289,3 @@ class SoloResults(Scene):
             t.text(surf, f.name, (x + h + 4, y + h // 2), color, 13, True, "midleft")
             t.text(surf, _shots(f.shots), (x + width, y + h // 2), color, 13, False, "midright")
             y += h
-            drawn += 1
