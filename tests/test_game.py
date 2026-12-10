@@ -377,6 +377,8 @@ def test_every_player_has_a_short_name_a_badge_and_a_readable_lock(board):
     assert players[0].human
     ranks = [f.rank for f in players if f.rank is not None]
     assert sorted(ranks) == list(range(1, len(ranks) + 1))
+    names = [f.name for f in players]
+    assert len(set(names)) == len(names)                  # no two cards look the same
     for f in players:
         assert f.name and len(f.name) <= 12 and f.kind
         assert emblem(f.mark, f.family, 40, f.letter).get_width() == 40

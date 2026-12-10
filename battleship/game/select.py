@@ -340,8 +340,11 @@ class PlayerSelectScene(Scene):
         name = f.name if len(f.name) <= 9 else \
             f.name.replace("Q-TABLE ", "Q ").replace("OPPONENT-", "OPP. ")   # the panel has it in full
         color = t.TEXT if f.available else t.FAINT
+        room = rect.w - 2
+        if t.font(11, False).size(name)[0] > room:      # a wide pixel font: close up the space
+            name = name.replace(" ", "")
         t.text(surf, name, (rect.centerx, rect.bottom - 12), color, 11, True, "center",
-               width=rect.w - 2)
+               width=room)
         if not f.available:
             w.lock_glyph(surf, (rect.right - 12, rect.y + 12), t.FAINT, 10)
 
@@ -463,9 +466,10 @@ class PlayerSelectScene(Scene):
         rows = [("HEAT MAP", "Its own odds per square." if own or not mini
                  else "The exact odds per square.", able and (own or mini)),
                 ("LEARNED", "What its training taught it: shots left per square.", learned),
-                ("EXACT Q*", "The true shots left per square, and a verdict on each shot.",
-                 able and mini),
-                ("INFO GAIN", "Bits each shot would reveal.", able and mini)]
+                ("EXACT Q*", "The true shots left per square, and a verdict on each shot."
+                 if mini else "Needs the 4 × 4 board.", able and mini),
+                ("INFO GAIN", "Bits each shot would reveal." if mini
+                 else "Needs the 4 × 4 board.", able and mini)]
         y = rect.y + 56
         for name, line, on in rows:
             color = t.TEXT if on else t.FAINT
@@ -477,9 +481,6 @@ class PlayerSelectScene(Scene):
             w.blit_at(surf, w.spaced(name, 13, color, spacing=.12), "topleft", (rect.x + 36, y))
             y = w.paragraph(surf, line, (rect.x + 36, y + 22), rect.w - 52,
                             t.MUTED if on else t.FAINT, 13, 1.25) + 22
-        if able and not mini:
-            w.paragraph(surf, "Exact Q* and info gain need the 4 × 4 board.",
-                        (rect.x + 16, rect.bottom - 48), rect.w - 32, t.FAINT, 12, 1.3)
 
     def draw_ready(self, surf) -> None:
         y = 590

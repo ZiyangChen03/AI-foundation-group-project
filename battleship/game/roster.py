@@ -99,7 +99,8 @@ def _looks(choice: models.Choice):
         return "Q-TABLE", "grid", "table", ""
     if key.startswith("dqn"):
         letter = choice.name.split(":")[0].removeprefix("DQN-") if ":" in choice.name else ""
-        extra = " ALT" if "(" in choice.name else ""    # another setting of the same variant
+        extra = " 2X2" if "windows" in choice.name else \
+            " ALT" if "(" in choice.name else ""        # another setting of the same variant
         return f"DQN-{letter}{extra}" if letter else "DQN", "network", "network", letter
     return choice.name.upper()[:10], "grid", "rules", ""
 
