@@ -166,7 +166,7 @@ def button(surf, rect, words: str, focused: bool = False, primary: bool = False,
 
 
 def chip(surf, pos, words: str, color=t.MUTED, fill=None, anchor="topleft") -> pygame.Rect:
-    """A small capsule label (a fighter's class, a board name)."""
+    """A small capsule label (a player's class, a board name)."""
     label = spaced(words.upper(), 11, color, spacing=.16)
     rect = label.get_rect()
     rect.inflate_ip(16, 8)

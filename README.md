@@ -18,22 +18,26 @@ This project uses [uv](https://docs.astral.sh/uv/) so everyone shares the same e
    The game opens on a title screen with four modes:
 
    - **You vs AI**: choose the waters (Harbor 4×4 or Open Sea 10×10), pick an
-     opponent on the fighter-select screen, deploy your fleet, then trade shots
+     opponent on the player-select screen, deploy your fleet, then trade shots
      until one fleet is sunk. Rematches alternate who fires first and keep a series score.
    - **AI vs AI**: pick player 1 and player 2 and watch them race (Space pauses,
      Tab changes the speed, H shows both fleets).
    - **Solo hunt**: sink a hidden fleet yourself; the side panel ranks your shot
      count against every AI's average on that board.
-   - **AI Lab**: watch one AI play while its heat map, Q* or information gain is
-     drawn on each square (keys 1, 2, 3).
+   - **AI Lab**: watch one AI play while you see what it believes (keys 1-4): its heat
+     map; for DQNs and Q-tables, what training taught it (−Q, its own guess of the
+     shots left); the exact Q*; and the information gain. On 4×4 each shot also gets
+     a verdict: optimal, or how many expected shots it cost.
 
-   The fighter grid lists every agent and every trained model found on disk, with
+   The player grid lists every agent and every trained model found on disk, with
    its average shots and rank on that board, all taken from the project's results.
    Learned agents load their saved model while the VS screen plays; one that has not
    been trained, or cannot play on this board, is shown locked with the reason.
-   Esc pauses any game. Settings (sound, AI speed, fullscreen) are saved in `.cache/`.
-   `--hand` goes straight to Solo hunt, `--agent NAME` straight to the AI Lab, and
-   `--mute` turns the sound effects off. The code is in `battleship/game/`.
+   Esc pauses any game; F11 (or Alt+Enter) switches fullscreen, and the picture stays
+   sharp at any window size. Settings (sound, music, AI speed) are saved in `.cache/`.
+   The effects and the two music loops are synthesized when the game starts, so there
+   are no audio files. `--hand` goes straight to Solo hunt, `--agent NAME` straight to
+   the AI Lab, and `--mute` turns the sound off. The code is in `battleship/game/`.
 
 ### Evaluate agents and run tests
 

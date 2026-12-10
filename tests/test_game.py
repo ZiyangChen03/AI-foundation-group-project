@@ -18,7 +18,7 @@ from battleship.game.match import Match
 from battleship.game.menus import PauseScene, SettingsScene
 from battleship.game.placement import PlacementScene
 from battleship.game.results import ResultsScene, SoloResults
-from battleship.game.select import FighterSelectScene, WatersScene
+from battleship.game.select import PlayerSelectScene, WatersScene
 from battleship.game.session import AI_VS_AI, LAB, VERSUS, Session
 from battleship.game.splash import VersusSplash
 from battleship.game.title import TitleScene
@@ -87,10 +87,12 @@ def test_menu_arrows_reach_every_mode_settings_and_quit(app):
     title = TitleScene(app, skip_intro=True)
     start(app, title)
     seen = {title.focus}
-    for k in (pygame.K_RIGHT, pygame.K_DOWN, pygame.K_LEFT, pygame.K_DOWN, pygame.K_RIGHT):
-        run(app, 0, [key(k)])
+    for _ in range(5):
+        run(app, 0, [key(pygame.K_DOWN)])
         seen.add(title.focus)
-    assert seen == {0, 1, 2, 3, 4, 5}
+    assert seen == {0, 1, 2, 3, 4, 5} and title.focus == 5
+    run(app, 0, [key(pygame.K_UP)])
+    run(app, 0, [key(pygame.K_DOWN)])
     run(app, 0, [key(pygame.K_RETURN)])                 # Quit
     assert not app.running
 
@@ -104,6 +106,9 @@ def test_settings_change_and_go_back(app):
     run(app, 0, [key(pygame.K_RETURN)])                 # sound off -> on
     assert app.settings.sound is True
     run(app, 0, [key(pygame.K_DOWN)])
+    run(app, 0, [key(pygame.K_RETURN)])                 # music off
+    assert app.settings.music is False and app.settings.sound is True
+    run(app, 0, [key(pygame.K_DOWN)])
     run(app, 0, [key(pygame.K_LEFT)])                   # fast -> normal
     assert app.settings.speed == "normal"
     run(app, 0, [key(pygame.K_ESCAPE)])
@@ -112,8 +117,8 @@ def test_settings_change_and_go_back(app):
 
 def test_settings_file_round_trip_and_bad_files_are_ignored(tmp_path):
     path = tmp_path / "settings.json"
-    Settings(sound=False, speed="slow", board="classic").save(path)
-    assert Settings.load(path) == Settings(sound=False, speed="slow", board="classic")
+    Settings(sound=False, music=False, speed="slow", board="classic").save(path)
+    assert Settings.load(path) == Settings(sound=False, music=False, speed="slow", board="classic")
     path.write_text("{not json", encoding="utf-8")
     assert Settings.load(path) == Settings()
     path.write_text('{"speed": "warp", "board": 3}', encoding="utf-8")
@@ -130,7 +135,7 @@ def open_select(app, mode, board="mini"):
     assert isinstance(app.top, WatersScene)
     run(app, 0, [key(pygame.K_RIGHT if board == "classic" else pygame.K_LEFT)])
     run(app, 0, [key(pygame.K_RETURN)])
-    assert isinstance(app.top, FighterSelectScene)
+    assert isinstance(app.top, PlayerSelectScene)
     return app.top
 
 
@@ -148,7 +153,7 @@ def test_versus_select_has_you_in_seat_one_and_locks_an_opponent(app):
     assert not select.ready and 0 in select.locked
 
 
-def test_locked_fighters_and_a_duplicate_pick_are_refused(app):
+def test_locked_players_and_a_duplicate_pick_are_refused(app):
     select = open_select(app, AI_VS_AI, "classic")
     move_to(select, 0, "rollout")                       # 4 x 4 only
     run(app, 0, [key(pygame.K_RETURN)])
@@ -305,21 +310,25 @@ def test_the_lab_loads_an_ai_steps_and_switches_views(app):
     run(app, 0, [key(pygame.K_SPACE)])
     until(app, lambda: lab.busy is None)
     assert len(lab.study.history) == 1
-    run(app, 0, [key(pygame.K_2)])
+    run(app, 0, [key(pygame.K_3)])
     until(app, lambda: lab.busy is None)
     assert lab.study.view == "q" and lab.study.q is not None
+    run(app, 0, [key(pygame.K_2)])                      # belief has no learned values
+    assert lab.study.view == "q"
     run(app, 0, [key(pygame.K_a)])                      # auto play to the end
     until(app, lambda: lab.study.done and lab.busy is None)
     assert "sunk" in lab.message
 
 
-def test_the_lab_shows_only_where_an_ai_without_a_belief_aims(app):
+def test_the_lab_shows_the_exact_odds_for_an_ai_without_a_belief(app):
     session = Session(mode=LAB, board="mini", picks=[roster.find("mini", "random"), None])
     lab = LabScene(app, session, agent=RandomAgent())
     app.stack = [TitleScene(app, skip_intro=True), lab]
     until(app, lambda: lab.study is not None)
-    run(app, 0, [key(pygame.K_3)])
-    assert lab.study.view == "p" and lab.study.views() == ()
+    assert lab.study.kind == "odds"
+    run(app, 0, [key(pygame.K_4)])
+    until(app, lambda: lab.busy is None)
+    assert lab.study.view == "i" and lab.study.info is not None
 
 
 # --- pieces ------------------------------------------------------------------------------
@@ -334,13 +343,13 @@ def test_the_loader_reports_errors_instead_of_losing_them():
 
 
 @pytest.mark.parametrize("board", ["mini", "classic"])
-def test_every_fighter_has_a_short_name_a_badge_and_a_readable_lock(board):
+def test_every_player_has_a_short_name_a_badge_and_a_readable_lock(board):
     from battleship.game.emblems import emblem
-    fighters = roster.fighters(board)
-    assert fighters[0].human
-    ranks = [f.rank for f in fighters if f.rank is not None]
+    players = roster.players(board)
+    assert players[0].human
+    ranks = [f.rank for f in players if f.rank is not None]
     assert sorted(ranks) == list(range(1, len(ranks) + 1))
-    for f in fighters:
+    for f in players:
         assert f.name and len(f.name) <= 12 and f.kind
         assert emblem(f.mark, f.family, 40, f.letter).get_width() == 40
         if not f.available:
@@ -365,4 +374,29 @@ def test_cli_shortcuts_open_the_right_screen(monkeypatch):
     with pytest.raises(SystemExit):
         watch.main(["--agent", "optimal", "--board", "classic"])
     with pytest.raises(SystemExit):
-        watch.main(["--agent", "density", "--show", "q"])
+        watch.main(["--agent", "density", "--board", "classic", "--show", "q"])
+
+
+def test_music_loops_are_seamless_and_follow_the_screen():
+    import numpy as np
+    from battleship.game import sound
+    loops = sound._music()
+    assert set(loops) == {"calm", "battle"}
+    for track in loops.values():
+        assert np.max(np.abs(track)) <= .81 and abs(track[-1] - track[0]) < .02
+    assert TitleScene.music == "calm" and BattleScene.music == "battle" \
+        and SoloScene.music == "battle" and PauseScene.overlay
+    quiet = sound.Sound(enabled=False)
+    quiet.music("calm")
+    assert quiet.playing is None
+
+
+def test_the_full_screen_maps_the_mouse_back_to_the_canvas():
+    from battleship.game.app import _GpuScreen
+    screen = object.__new__(_GpuScreen)                 # just the arithmetic, no window
+    screen.scale, screen.dest = 1.5, pygame.Rect(240, 0, 1440, 1080)
+    moved = screen.to_canvas(pygame.event.Event(pygame.MOUSEMOTION, pos=(240 + 150, 300),
+                                                rel=(3, -3), buttons=(0, 0, 0)))
+    assert moved.pos == (100, 200) and moved.rel == (2, -2)
+    keyed = key(pygame.K_a)
+    assert screen.to_canvas(keyed) is keyed

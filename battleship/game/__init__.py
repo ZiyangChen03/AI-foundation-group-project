@@ -1,4 +1,4 @@
-"""The Battleship game: title, mode select, fighter select, battle, results.
+"""The Battleship game: title, mode select, player select, battle, results.
 
     uv run python -m battleship.game             # the full game
     uv run battleship_4x4.py                     # the same
@@ -6,7 +6,7 @@
 Everything is drawn on one 960 x 720 canvas (``app.py``) by scenes:
 
     title.py       logo intro, then the four modes
-    select.py      waters (4 x 4 or 10 x 10), then the fighter grid
+    select.py      waters (4 x 4 or 10 x 10), then the player grid
     placement.py   deploy your fleet (You vs AI)
     splash.py      the VS screen; the AIs load while it plays
     battle.py      the battle, and Solo hunt
@@ -14,7 +14,7 @@ Everything is drawn on one 960 x 720 canvas (``app.py``) by scenes:
     results.py     the results screens
     menus.py       pause and settings
 
-``roster.py`` turns ``battleship/models.py`` into the fighters on the select
+``roster.py`` turns ``battleship/models.py`` into the players on the select
 screen; ``match.py`` and ``battleship/analysis.py`` hold the game logic the
 screens draw, with no pygame in them.
 """

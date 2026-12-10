@@ -53,6 +53,8 @@ def impact_fx(particles, popups, shake, sound, center, result, sunk_length, pitc
     """Splash for a miss, fire for a hit, a big blast and a banner for a sinking."""
     if result is Result.MISS:
         sound.play("splash", .8)
+        particles.ring(center, (200, 228, 240), pitch * .55, .7)
+        particles.ring(center, (150, 196, 220), pitch * .35, .9, delay=.12)
         particles.burst(center, (200, 228, 240), 18, (60, 200), (.3, .7), (1.5, 3.5), gravity=520)
         particles.burst(center, (120, 170, 200), 10, (20, 80), (.4, .8), (2, 4), gravity=60)
         return
@@ -65,13 +67,16 @@ def impact_fx(particles, popups, shake, sound, center, result, sunk_length, pitc
                     gravity=200)
     particles.burst(center, (90, 96, 102), 10 if big else 5, (10, 50), (.8, 1.4), (4, 8),
                     gravity=-40, drag=1.5)
+    particles.ring(center, (255, 190, 80), pitch * (1.3 if big else .6), .45, width=3)
     if big:
+        particles.ring(center, (255, 120, 70), pitch * 2.2, .8, width=2, delay=.08)
         popups.add(f"SUNK!  {SHIP_NAMES.get(sunk_length, '')}".strip(), center, "#ffd2c7", 30)
     elif pitch >= 60:
         popups.add("HIT", center, t.HIT_RIM, 22, .8)
 
 
 class BattleScene(Scene):
+    music = "battle"
     GRID, TOP = 368, 212
     LEFTS = (56, 536)
 
@@ -413,6 +418,7 @@ class BattleScene(Scene):
 
 
 class SoloScene(Scene):
+    music = "battle"
     """Find a hidden fleet in as few shots as you can, against the AIs' averages."""
     GRID = 456
 
@@ -431,7 +437,7 @@ class SoloScene(Scene):
         self.pending = None
         self.flight_t = 0.0
         self.end_at = None
-        self.par = sorted((f for f in roster.fighters(session.board)
+        self.par = sorted((f for f in roster.players(session.board)
                            if f.available and not f.human and f.shots is not None),
                           key=lambda f: f.shots)
         self.last = None

@@ -1,4 +1,4 @@
-"""The fighters on the select screen, built from the model registry.
+"""The players on the select screen, built from the model registry.
 
 ``battleship/models.py`` knows every player, whether it can play on a board
 and how many shots it averages. This module gives each one what a select
@@ -35,7 +35,7 @@ SPEED = {"you": "", "rules": "Instant", "planner": "Thinks", "table": "Instant",
 
 
 @dataclass(frozen=True)
-class Fighter:
+class Player:
     choice: models.Choice
     name: str
     mark: str
@@ -110,7 +110,7 @@ def board_config(board: str) -> GameConfig:
 
 
 @lru_cache(maxsize=4)
-def fighters(board: str) -> tuple[Fighter, ...]:
+def players(board: str) -> tuple[Player, ...]:
     """Everyone for ``board`` ("mini" or "classic"), You first, then by family."""
     config = board_config(board)
     raw = []
@@ -120,20 +120,20 @@ def fighters(board: str) -> tuple[Fighter, ...]:
     ranked = sorted((c.shots, c.key) for c, *_ in raw
                     if c.available and not c.human and c.shots is not None)
     place = {key: i + 1 for i, (_, key) in enumerate(ranked)}
-    return tuple(Fighter(c, name, mark, family, letter, place.get(c.key), len(ranked))
+    return tuple(Player(c, name, mark, family, letter, place.get(c.key), len(ranked))
                  for c, name, mark, family, letter in raw)
 
 
-def find(board: str, key: str) -> Fighter:
-    for f in fighters(board):
+def find(board: str, key: str) -> Player:
+    for f in players(board):
         if f.key == key:
             return f
     raise KeyError(key)
 
 
-def default_ai(board: str, avoid: str = "") -> Fighter:
+def default_ai(board: str, avoid: str = "") -> Player:
     """A sensible opponent: Belief, else the first AI that can play."""
-    pool = [f for f in fighters(board) if f.available and not f.human and f.key != avoid]
+    pool = [f for f in players(board) if f.available and not f.human and f.key != avoid]
     for key in ("belief", "density", "hunt"):
         for f in pool:
             if f.key == key:

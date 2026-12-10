@@ -1,4 +1,4 @@
-"""Choose the waters (board size), then the fighters."""
+"""Choose the waters (board size), then the players."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ class WatersScene(Scene):
             art = BoardArt(config, r.centerx - grid // 2, r.y + 44, grid)
             layout = random_layout(config, random.Random(11 + i))
             self.boards.append((art, layout, [CellState.UNKNOWN] * config.num_cells))
-        self.counts = [sum(1 for f in roster.fighters(b) if f.available and not f.human)
+        self.counts = [sum(1 for f in roster.players(b) if f.available and not f.human)
                        for b, *_ in WATERS]
 
     def handle(self, event) -> None:
@@ -79,7 +79,7 @@ class WatersScene(Scene):
             from .battle import SoloScene
             self.app.push(SoloScene(self.app, self.session))
         else:
-            self.app.push(FighterSelectScene(self.app, self.session))
+            self.app.push(PlayerSelectScene(self.app, self.session))
 
     def draw(self, surf) -> None:
         w.backdrop(surf, self.app.now, dim=205)
@@ -111,7 +111,7 @@ class WatersScene(Scene):
         w.hints(surf, [("←→", "Choose"), ("ENTER", "Select"), ("ESC", "Back")])
 
 
-class FighterSelectScene(Scene):
+class PlayerSelectScene(Scene):
     GRID_X, GRID_Y = 270, 120
     CARD_W, CARD_H, CARD_GAP, ROW_GAP, LABEL_H = 78, 86, 8, 10, 18
     PANEL_W = 214
@@ -120,9 +120,9 @@ class FighterSelectScene(Scene):
         super().__init__(app)
         self.session = session
         self.board = session.board
-        everyone = [f for f in roster.fighters(self.board) if not f.human]
+        everyone = [f for f in roster.players(self.board) if not f.human]
         self.rows = [[f for f in everyone if f.family == fam] for fam, _ in FAMILIES]
-        self.cards = []                                 # (fighter, rect, row index)
+        self.cards = []                                 # (player, rect, row index)
         y = self.GRID_Y
         for r, row in enumerate(self.rows):
             if not row:
@@ -135,7 +135,7 @@ class FighterSelectScene(Scene):
         self.grid_bottom = y
         mode = session.mode
         self.seats = [1] if mode == VERSUS else [0] if mode == LAB else [0, 1]
-        self.locked: dict[int, roster.Fighter] = {}
+        self.locked: dict[int, roster.Player] = {}
         self.cursor = {s: 0 for s in (0, 1)}
         if mode == VERSUS:
             self.locked[0] = roster.find(self.board, "you")
@@ -170,10 +170,10 @@ class FighterSelectScene(Scene):
     def ready(self) -> bool:
         return self.active is None
 
-    def hovered(self, seat: int) -> roster.Fighter:
+    def hovered(self, seat: int) -> roster.Player:
         return self.cards[self.cursor[seat]][0]
 
-    def shown(self, seat: int) -> roster.Fighter | None:
+    def shown(self, seat: int) -> roster.Player | None:
         if seat in self.locked:
             return self.locked[seat]
         if seat in self.seats:
@@ -436,7 +436,7 @@ class FighterSelectScene(Scene):
         rr = t.text(surf, rank, (rect.right - 16 - 30, y + 14), t.TEXT, 28, True, "topright")
         t.text(surf, f"/{f.of}", (rr.right + 2, rr.bottom - 6), t.FAINT, 13, False, "bottomleft")
         # how close to the best on this board: fewest shots fills the bar
-        pool = [g.shots for g in roster.fighters(self.board) if g.shots is not None and g.available]
+        pool = [g.shots for g in roster.players(self.board) if g.shots is not None and g.available]
         if f.shots is not None and pool:
             best, worst = min(pool), max(pool)
             frac = 1.0 if worst == best else .12 + .88 * (worst - f.shots) / (worst - best)
@@ -451,12 +451,16 @@ class FighterSelectScene(Scene):
         w.blit_at(surf, w.spaced("LAB VIEWS", 12, w.P2, spacing=.3), "topleft",
                   (rect.x + 16, rect.y + 16))
         f = self.shown(0)
-        planner = f is not None and f.family == "planner" and self.board == "mini" and f.available
-        sees = f is not None and f.available and (f.family == "planner" or f.key == "density")
-        rows = [("WHERE IT AIMS", "The square it will fire at next.", f is not None and f.available),
-                ("HEAT MAP", "Its odds that each square hides a ship.", sees),
-                ("Q*", "Expected shots left from each square.", planner),
-                ("INFO GAIN", "Bits each shot would reveal.", planner)]
+        able = f is not None and f.available
+        mini = self.board == "mini"
+        own = able and (f.family == "planner" or f.key in ("density", "q:belief"))
+        learned = able and f.family in ("table", "network")
+        rows = [("HEAT MAP", "Its own odds per square." if own or not mini
+                 else "The exact odds per square.", able and (own or mini)),
+                ("LEARNED", "What its training taught it: shots left per square.", learned),
+                ("EXACT Q*", "The true shots left per square, and a verdict on each shot.",
+                 able and mini),
+                ("INFO GAIN", "Bits each shot would reveal.", able and mini)]
         y = rect.y + 56
         for name, line, on in rows:
             color = t.TEXT if on else t.FAINT
@@ -466,12 +470,11 @@ class FighterSelectScene(Scene):
             else:
                 pygame.draw.circle(surf, t.BORDER, dot, 5, 1)
             w.blit_at(surf, w.spaced(name, 13, color, spacing=.12), "topleft", (rect.x + 36, y))
-            w.paragraph(surf, line, (rect.x + 36, y + 22), rect.w - 52, t.MUTED if on else t.FAINT,
-                        13, 1.25)
-            y += 78
-        if f is not None and f.available and not sees:
-            w.paragraph(surf, "Heat maps come from the planners and Density. For this AI you see where it aims.",
-                        (rect.x + 16, rect.bottom - 64), rect.w - 32, t.FAINT, 12, 1.3)
+            y = w.paragraph(surf, line, (rect.x + 36, y + 22), rect.w - 52,
+                            t.MUTED if on else t.FAINT, 13, 1.25) + 22
+        if able and not mini:
+            w.paragraph(surf, "Exact Q* and info gain need the 4 × 4 board.",
+                        (rect.x + 16, rect.bottom - 48), rect.w - 32, t.FAINT, 12, 1.3)
 
     def draw_ready(self, surf) -> None:
         y = 590

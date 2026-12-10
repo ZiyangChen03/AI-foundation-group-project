@@ -93,16 +93,18 @@ class PauseScene(Scene):
 
 
 class SettingsScene(Scene):
-    ROWS = ["SOUND", "AI SPEED", "DISPLAY", "BACK"]
+    ROWS = ["SOUND", "MUSIC", "AI SPEED", "DISPLAY", "BACK"]
 
     def __init__(self, app):
         super().__init__(app)
-        self.list = _List([pygame.Rect(230, 200 + i * 76, 500, 60) for i in range(len(self.ROWS))])
+        self.list = _List([pygame.Rect(230, 176 + i * 72, 500, 58) for i in range(len(self.ROWS))])
 
     def value(self, row: str) -> str:
         s = self.app.settings
         if row == "SOUND":
             return "ON" if s.sound else "OFF"
+        if row == "MUSIC":
+            return "ON" if s.music and s.sound else "OFF"
         if row == "AI SPEED":
             return s.speed.upper()
         if row == "DISPLAY":
@@ -113,6 +115,9 @@ class SettingsScene(Scene):
         s = self.app.settings
         if row == "SOUND":
             s.sound = not s.sound
+        elif row == "MUSIC":
+            s.music = not (s.music and s.sound)
+            s.sound = s.sound or s.music                 # music on needs sound on
         elif row == "AI SPEED":
             speeds = ["slow", "normal", "fast"]
             s.speed = speeds[(speeds.index(s.speed) + step) % 3]
@@ -153,4 +158,4 @@ class SettingsScene(Scene):
                 for dx in (-1, 1):
                     ax = vr.left - 18 if dx < 0 else vr.right + 18
                     pygame.draw.polygon(surf, t.ACCENT, [(ax, cy - 7), (ax + 8 * dx, cy), (ax, cy + 7)])
-        w.hints(surf, [("↑↓", "Choose"), ("←→", "Change"), ("ESC", "Back")])
+        w.hints(surf, [("↑↓", "Choose"), ("←→", "Change"), ("F11", "Fullscreen"), ("ESC", "Back")])

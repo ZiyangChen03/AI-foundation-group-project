@@ -196,7 +196,7 @@ class PlacementScene(Scene):
 
     def rotate(self) -> None:
         self.vertical = not self.vertical
-        self.app.sound.play("move", .7)
+        self.app.sound.play("rotate", .8)
 
     def update(self, dt: float) -> None:
         self.particles.update(dt)

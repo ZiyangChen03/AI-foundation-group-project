@@ -50,6 +50,25 @@ class Choices:
             w.button(surf, r, words, focused=self.focus == i, primary=i == 0)
 
 
+COUNT_FROM, COUNT_FOR = .35, .7          # the numbers count up over this window
+
+
+def counting(t: float, start: float = COUNT_FROM, duration: float = COUNT_FOR) -> float:
+    return fx.ease_out(fx.progress(t, start, duration))
+
+
+class Ticker:
+    """A soft tick while numbers count up, at most every ``gap`` seconds."""
+
+    def __init__(self, gap: float = .045):
+        self.gap, self.last = gap, -1.0
+
+    def update(self, scene, start: float = COUNT_FROM, duration: float = COUNT_FOR) -> None:
+        if start <= scene.t <= start + duration and scene.t - self.last >= self.gap:
+            self.last = scene.t
+            scene.app.sound.play("tick", .35)
+
+
 def _shots(value: float) -> str:
     return f"{value:.1f}" if value >= 20 else f"{value:.2f}"
 
@@ -59,7 +78,11 @@ class ResultsScene(Scene):
         super().__init__(app)
         self.session, self.match, self.agents = session, match, agents
         self.picks = list(session.picks)
-        self.choices = Choices(["REMATCH", "CHANGE FIGHTERS", "MAIN MENU"])
+        self.choices = Choices(["REMATCH", "CHANGE PLAYERS", "MAIN MENU"])
+        self.ticker = Ticker()
+
+    def update(self, dt: float) -> None:
+        self.ticker.update(self, COUNT_FROM, COUNT_FOR + .3)
 
     def handle(self, event) -> None:
         picked = self.choices.handle(event, self.app.sound)
@@ -72,9 +95,9 @@ class ResultsScene(Scene):
             from .splash import VersusSplash
             self.app.replace(VersusSplash(self.app, self.session))
         elif picked == 1:
-            from .select import FighterSelectScene
+            from .select import PlayerSelectScene
             self.session.series = Series()
-            self.app.back_to(FighterSelectScene)
+            self.app.back_to(PlayerSelectScene)
         else:
             from .title import TitleScene
             self.session.series = Series()
@@ -129,17 +152,19 @@ class ResultsScene(Scene):
 
     def draw_table(self, surf) -> None:
         m = self.match
-        rows = [("SHOTS", lambda s: str(m.tally[s].shots), lambda s: -m.tally[s].shots),
-                ("HITS", lambda s: str(m.tally[s].hits), lambda s: m.tally[s].hits),
-                ("ACCURACY", lambda s: f"{round(100 * m.tally[s].accuracy)}%",
+        fleet = len(m.config.fleet)
+        rows = [("SHOTS", lambda s: m.tally[s].shots, "{}", lambda s: -m.tally[s].shots),
+                ("HITS", lambda s: m.tally[s].hits, "{}", lambda s: m.tally[s].hits),
+                ("ACCURACY", lambda s: round(100 * m.tally[s].accuracy), "{}%",
                  lambda s: m.tally[s].accuracy),
-                ("BEST STREAK", lambda s: str(m.tally[s].best_streak),
+                ("BEST STREAK", lambda s: m.tally[s].best_streak, "{}",
                  lambda s: m.tally[s].best_streak),
-                ("SHIPS SUNK", lambda s: f"{m.tally[s].sunk}/{len(m.config.fleet)}",
+                ("SHIPS SUNK", lambda s: m.tally[s].sunk, "{}/" + str(fleet),
                  lambda s: m.tally[s].sunk)]
         x0, x1, y = 340, w.W - 340, 214
-        for i, (label, value, score) in enumerate(rows):
+        for i, (label, number, fmt, score) in enumerate(rows):
             k = fx.ease_out(fx.progress(self.t, .25 + i * .07, .3))
+            count = counting(self.t, COUNT_FROM + i * .07)
             if k <= 0:
                 continue
             yy = y + i * 44
@@ -149,8 +174,10 @@ class ResultsScene(Scene):
             a, b = score(0), score(1)
             for seat, x, anchor in ((0, x0, "midleft"), (1, x1, "midright")):
                 better = (a > b) if seat == 0 else (b > a)
-                color = (t.ACCENT if seat == 0 else w.P2) if better else t.TEXT
-                t.text(surf, value(seat), (x, yy + 18), color, 22, True, anchor)
+                color = (t.ACCENT if seat == 0 and count >= 1 else
+                         w.P2 if count >= 1 else t.TEXT) if better else t.TEXT
+                shown = fmt.format(round(number(seat) * count))
+                t.text(surf, shown, (x, yy + 18), color, 22, True, anchor)
 
     def draw_note(self, surf) -> None:
         """How this game compares with each AI's long-run average."""
@@ -183,6 +210,14 @@ class SoloResults(Scene):
         self.session, self.tally, self.par = session, tally, par
         self.beat = sum(1 for f in par if tally.shots < f.shots)
         self.choices = Choices(["PLAY AGAIN", "CHANGE WATERS", "MAIN MENU"])
+        self.ticker = Ticker()
+        self.verdict_played = False
+
+    def update(self, dt: float) -> None:
+        self.ticker.update(self, .1, .8)
+        if not self.verdict_played and self.t >= 1.0:
+            self.verdict_played = True
+            self.app.sound.play("stamp", .5)
 
     def handle(self, event) -> None:
         picked = self.choices.handle(event, self.app.sound)
@@ -207,7 +242,9 @@ class SoloResults(Scene):
         head = w.spaced("FLEET SUNK", round(54 * fx.lerp(1.4, 1, k)), t.ACCENT, spacing=.12)
         w.blit_at(surf, head, "center", (w.W // 2, 92), round(255 * k))
         shots = self.tally.shots
-        big = w.spaced(str(shots), 96, t.TEXT, spacing=.02)
+        count = counting(self.t, .1, .8)
+        pop = 1 + .12 * (1 - fx.ease_out(fx.progress(self.t, .9, .25))) if count >= 1 else 1
+        big = w.spaced(str(round(shots * count)), round(96 * pop), t.TEXT, spacing=.02)
         w.blit_at(surf, big, "center", (300, 290), round(255 * fx.clamp(self.t / .4)))
         w.blit_at(surf, w.spaced("SHOTS", 16, t.MUTED, spacing=.4), "center", (300, 362))
         acc = round(100 * self.tally.hits / shots) if shots else 0
@@ -216,8 +253,11 @@ class SoloResults(Scene):
         n = len(self.par)
         verdict = (f"YOU BEAT ALL {n} AIs" if self.beat == n else
                    f"YOU BEAT {self.beat} OF {n} AIs" if self.beat else "THE AIs WIN THIS ONE")
-        w.blit_at(surf, w.spaced(verdict, 18, t.ACCENT if self.beat else t.TEXT, spacing=.2),
-                  "center", (300, 448))
+        vk = fx.ease_out_back(fx.progress(self.t, 1.0, .4), 1.4)
+        if vk > 0:
+            img = w.spaced(verdict, round(18 * fx.lerp(1.6, 1, fx.clamp(vk))),
+                           t.ACCENT if self.beat else t.TEXT, spacing=.2)
+            w.blit_at(surf, img, "center", (300, 448), round(255 * fx.clamp(vk)))
         t.text(surf, "compared with each AI's average on this board", (300, 474), t.FAINT, 13,
                False, "center")
         self.draw_ladder(surf, 560, 190, 300)
@@ -235,6 +275,7 @@ class SoloResults(Scene):
                 rect = pygame.Rect(x - 6, y, width + 12, h)
                 pygame.draw.rect(surf, t.ACCENT, rect, border_radius=t.RADIUS_SM)
                 t.text(surf, "YOU", (x + h + 4, y + h // 2), t.ON_ACCENT, 13, True, "midleft")
+                pygame.draw.circle(surf, t.ON_ACCENT, (x + (h - 4) // 2, y + h // 2), (h - 4) // 2)
                 surf.blit(emblem("anchor", "you", h - 4), (x, y + 2))
                 t.text(surf, str(shots), (x + width, y + h // 2), t.ON_ACCENT, 13, True, "midright")
                 y += h

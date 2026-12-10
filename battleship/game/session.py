@@ -16,7 +16,7 @@ MODE_NAMES = {VERSUS: "You vs AI", AI_VS_AI: "AI vs AI", SOLO: "Solo hunt", LAB:
 class Session:
     mode: str = VERSUS
     board: str = "mini"
-    picks: list = field(default_factory=lambda: [None, None])   # Fighter per seat
+    picks: list = field(default_factory=lambda: [None, None])   # Player per seat
     layout: object = None              # the person's own fleet, once placed
     series: Series = field(default_factory=Series)
     seed: int = 0

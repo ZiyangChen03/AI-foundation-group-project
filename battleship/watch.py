@@ -7,12 +7,15 @@
     uv run python -m battleship.watch --agent optimal --show q   # Q* on every square
     uv run python -m battleship.watch --agent infogain --show i  # information gain (bits)
 
-The lab shades each untried square by the view chosen with 1, 2 and 3:
+The lab shades each untried square by the view chosen with keys 1-4:
 
     heat map    P(ship at square) for the belief agents (probability density
-                shows its scores relative to the best)
+                shows its scores relative to the best; other agents on 4 x 4
+                show the exact odds)
+    learned     -Q, a learned agent's own estimate of the shots left (DQN,
+                Q-tables; not among the agents here, open those from the game)
     Q*          expected shots still needed if the agent fires there now and
-                plays optimally afterwards (POMDP agents on 4 x 4)
+                plays optimally afterwards (any agent on 4 x 4)
     info gain   bits of uncertainty about the layout the shot removes on
                 average, log2(layouts now) - E[log2(layouts left)]
 
@@ -55,13 +58,13 @@ def parse(argv=None):
                         help="one shot per Space (the default; kept for old commands)")
     parser.add_argument("--show", choices=("p", "q", "i"), default="p",
                         help="p: P(ship) on each square; q: Q*, the expected shots left; "
-                             "i: information gain in bits (POMDP agents on 4 x 4)")
+                             "i: information gain in bits (4 x 4 only)")
     parser.add_argument("--mute", action="store_true", help="no sound effects")
     args = parser.parse_args(argv)
     if args.agent in ("optimal", "rollout", "infogain") and args.board == "classic":
         parser.error(f"--agent {args.agent} needs the exact belief; use --board mini")
-    if args.show != "p" and (args.board == "classic" or args.agent not in POMDP):
-        parser.error(f"--show {args.show} needs a POMDP agent ({', '.join(POMDP)}) on --board mini")
+    if args.show != "p" and args.board == "classic":
+        parser.error(f"--show {args.show} needs the exact belief; use --board mini")
     return args
 
 

@@ -1,4 +1,4 @@
-"""Each fighter's badge: a round insignia drawn from shapes, no image files.
+"""Each player's badge: a round insignia drawn from shapes, no image files.
 
 The ring color says the family (rules, planners, tables, networks, you); the
 mark inside says how that player hunts: dice for random, a crosshair for

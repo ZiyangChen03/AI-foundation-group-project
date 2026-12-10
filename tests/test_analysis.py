@@ -67,16 +67,88 @@ def test_greedy_is_compared_with_optimal():
     assert set(others) == {"optimal", "greedy"} and study.target in others["greedy"]
 
 
-@pytest.mark.parametrize("config, make", [(MINI, ProbabilityDensityAgent),
-                                          (MINI, RandomAgent), (CLASSIC, ProbabilityDensityAgent)],
-                         ids=["density 4x4", "random", "density 10x10"])
-def test_q_and_info_views_are_only_for_pomdp_agents_on_the_small_board(config, make):
-    study = Study(config, make(), seed=1)
-    study.set_view("q")
-    assert study.view == "p" and study.q is None
-    assert "q" not in study.views()
+def test_q_and_info_views_work_for_any_agent_on_4x4_but_not_on_10x10():
+    small = Study(MINI, ProbabilityDensityAgent(), seed=1)
+    small.set_view("q")
+    assert small.view == "q" and small.q is not None and small.verdict() is not None
+    large = Study(CLASSIC, ProbabilityDensityAgent(), seed=1)
+    large.set_view("q")
+    assert large.view == "p" and large.q is None and "q" not in large.views()
 
 
-def test_an_agent_without_a_belief_offers_no_views():
+def test_an_agent_without_a_belief_shows_the_exact_odds_on_4x4():
     study = Study(MINI, RandomAgent(), seed=1)
-    assert study.views() == () and study.values() == {} and study.strengths() == {}
+    assert study.kind == "odds" and not study.own_belief
+    assert study.views() == ("p", "q", "i")
+    assert sum(study.heat) == pytest.approx(5)
+    study.step()
+    exact = Study(MINI, BeliefAgent(), seed=1)              # same board, same first shot?
+    assert study.belief.occupancy() != exact.belief.occupancy() or study.history
+
+
+def test_the_verdict_is_optimal_for_the_optimal_planner_and_counts_the_cost_otherwise():
+    best = Study(MINI, BeliefAgent(planner="optimal"), seed=3)
+    best.set_view("q")
+    while not best.done:
+        assert best.verdict() == ("optimal", 0.0)
+        best.step()
+    rand = Study(MINI, RandomAgent(), seed=3)
+    rand.set_view("q")
+    costs = []
+    while not rand.done:
+        kind, cost = rand.verdict()
+        assert cost >= 0 and (kind == "optimal") == (cost == 0)
+        costs.append(cost)
+        rand.step()
+    assert max(costs) > 0
+
+
+class _FakeTable:
+    """The shape of the board-state Q-table agent, for reading its values."""
+    def __init__(self, q):
+        self.q, self.inner = q, RandomAgent()
+
+    @staticmethod
+    def state(obs):
+        return "".join(cell.value for cell in obs.board)
+
+    @staticmethod
+    def default(obs):
+        return -float(len(obs.legal_actions))
+
+    def new_game(self, config, rng):
+        self.inner.new_game(config, rng)
+
+    def select_shot(self, obs):
+        row = self.q.get(self.state(obs), {})
+        return max(obs.legal_actions, key=lambda c: row.get(c, self.default(obs)))
+
+    def observe(self, *args):
+        pass
+
+
+def test_learned_values_are_minus_q_and_unseen_boards_are_flagged():
+    from battleship.env import BattleshipEnv
+    start = _FakeTable.state(BattleshipEnv(MINI).reset(seed=0))
+    study = Study(MINI, _FakeTable({start: {5: -7.5, 6: -9.0}}), seed=0)
+    assert study.learned_kind == "table" and study.view == "v"
+    assert study.learned["seen"] and study.learned["est"][5] == 7.5
+    assert study.learned["est"][0] == 16                       # never tried: the default
+    assert study.ranked(1) == [(5, 7.5)] and study.target == 5
+    study.step()
+    assert not study.learned["seen"]
+
+
+def test_a_dqn_shows_its_learned_values():
+    pytest.importorskip("torch")
+    from battleship import models
+    choice = next((c for c in models.choices(MINI) if c.key.startswith("dqn:") and c.available),
+                  None)
+    if choice is None:
+        pytest.skip("no trained 4x4 network on disk")
+    study = Study(MINI, choice.make(), seed=2)
+    assert study.learned_kind == "network" and study.view == "v"
+    est = study.learned["est"]
+    assert set(est) == set(study.observation.legal_actions)
+    assert study.target == min(est, key=lambda c: (est[c], c))   # it fires at its highest Q
+    assert 1 <= est[study.target] <= 16

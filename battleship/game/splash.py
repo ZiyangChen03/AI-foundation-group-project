@@ -43,6 +43,7 @@ def build_agents(board: str, picks) -> list:
 
 
 class VersusSplash(Scene):
+    music = "battle"
     MIN_TIME = 2.7
 
     def __init__(self, app, session):
@@ -68,6 +69,7 @@ class VersusSplash(Scene):
         if self.leaving or not self.loader.done or self.loader.error is not None:
             return
         self.leaving = True
+        self.app.sound.play("go", .8)
         from .battle import BattleScene
         self.app.replace(BattleScene(self.app, self.session, self.loader.result, self.first))
 

@@ -1,4 +1,5 @@
-"""Title: the logo arrives over the open sea, then four modes to pick from."""
+"""Title: the logo arrives over the open sea, then a list of the four modes,
+with a moving picture of the one under the cursor."""
 
 from __future__ import annotations
 
@@ -14,14 +15,12 @@ from .emblems import emblem
 from .session import AI_VS_AI, LAB, SOLO, VERSUS, Session, intent
 
 MODES = [  # (mode, title, one line)
-    (VERSUS, "YOU vs AI", "Outshoot a machine."),
-    (AI_VS_AI, "AI vs AI", "Pick two. Watch them race."),
-    (SOLO, "SOLO HUNT", "Beat the AIs' par."),
-    (LAB, "AI LAB", "See inside an AI's mind."),
+    (VERSUS, "YOU vs AI", "Outshoot a machine.", "Hide your fleet, then trade shots with an AI."),
+    (AI_VS_AI, "AI vs AI", "Pick two. Watch them race.", "Two AIs, the same seas, best of a series."),
+    (SOLO, "SOLO HUNT", "Beat the AIs' par.", "Sink a hidden fleet in fewer shots than they do."),
+    (LAB, "AI LAB", "See inside an AI's mind.", "Its odds, its learned values, the exact best move."),
 ]
-TILE_W, TILE_H, GAP = 404, 132, 20
-TILES_X, TILES_Y = (w.W - 2 * TILE_W - GAP) // 2, 300
-LOGO_Y_INTRO, LOGO_Y_MENU = 268, 132
+LOGO_Y_INTRO = 268
 
 
 def _logo() -> pygame.Surface:
@@ -37,6 +36,7 @@ def _logo() -> pygame.Surface:
 class TitleScene(Scene):
     def __init__(self, app, skip_intro: bool = False):
         super().__init__(app)
+        self.bar_y = None                                   # list layout: the sliding highlight
         self.session = Session(board=app.settings.board)
         self.state = "menu" if skip_intro else "intro"
         self.menu_at = -10.0 if skip_intro else None      # when the menu opened (scene time)
@@ -44,17 +44,12 @@ class TitleScene(Scene):
         self.glyphs, self.shade, self.logo_w, self.logo_h, self.gap = _logo()
         self.rects = self._layout()
         self.pinged = False
+        self.sonar = False
 
     def _layout(self):
-        rects = []
-        for i in range(4):
-            col, row = i % 2, i // 2
-            rects.append(pygame.Rect(TILES_X + col * (TILE_W + GAP), TILES_Y + row * (TILE_H + GAP),
-                                     TILE_W, TILE_H))
-        below = TILES_Y + 2 * (TILE_H + GAP) + 10
-        rects.append(pygame.Rect(w.W // 2 - 178, below, 168, 44))
-        rects.append(pygame.Rect(w.W // 2 + 10, below, 168, 44))
-        return rects
+        """Four mode rows, then Settings and Quit."""
+        rects = [pygame.Rect(56, 236 + i * 66, 380, 56) for i in range(4)]
+        return rects + [pygame.Rect(56, 516, 180, 40), pygame.Rect(56, 560, 180, 40)]
 
     # --- input --------------------------------------------------------------------
 
@@ -93,18 +88,8 @@ class TitleScene(Scene):
             self.app.sound.play("back")
 
     def move(self, move: str) -> None:
-        col, row = (self.focus % 2, self.focus // 2) if self.focus < 4 else (self.focus - 4, 2)
-        if move == "left":
-            col = 0
-        elif move == "right":
-            col = 1
-        elif move == "up":
-            row = max(0, row - 1)
-        elif move == "down":
-            row = min(2, row + 1)
-        new = row * 2 + col if row < 2 else 4 + col
-        if new != self.focus:
-            self.focus = new
+        if move in ("up", "down"):
+            self.focus = (self.focus + (1 if move == "down" else -1)) % 6
             self.app.sound.play("move", .6)
 
     def activate(self) -> None:
@@ -128,6 +113,9 @@ class TitleScene(Scene):
             if not self.pinged and self.t > .25:
                 self.pinged = True
                 self.app.sound.play("swoosh", .5)
+            if not self.sonar and self.t > 1.15:            # the rule draws out under the logo
+                self.sonar = True
+                self.app.sound.play("ping", .6)
             if self.t > 2.0:
                 self.state = "press"
 
@@ -136,7 +124,15 @@ class TitleScene(Scene):
 
     def draw(self, surf) -> None:
         m = fx.ease_in_out(self.menu_progress())
-        w.backdrop(surf, self.app.now, dim=round(fx.lerp(140, 200, m)), fleet=w.TITLE_FLEET)
+        dim = round(fx.lerp(140, 200, m))
+        # the title's three ships would cross the logo and the menu: once it opens,
+        # crossfade to the menu sea, one ship low down
+        w.backdrop(surf, self.app.now, dim=dim, fleet=w.MENU_FLEET if m > 0 else w.TITLE_FLEET)
+        if 0 < m < 1:
+            old = pygame.Surface(surf.get_size())
+            w.backdrop(old, self.app.now, dim=dim, fleet=w.TITLE_FLEET)
+            old.set_alpha(round(255 * (1 - m)))
+            surf.blit(old, (0, 0))
         intro = self.t if self.state == "intro" else 9.0
         self.draw_sonar(surf, intro)
         self.draw_logo(surf, intro, m)
@@ -166,9 +162,16 @@ class TitleScene(Scene):
                                    (w.W // 2, LOGO_Y_INTRO), r, 2)
         surf.blit(layer, (0, 0))
 
+    def logo_target(self):
+        """Where the logo settles once the menu is open: (centre x, centre y, scale)."""
+        scale = .56
+        return 56 + self.logo_w * scale / 2, 128, scale
+
     def draw_logo(self, surf, intro: float, m: float) -> None:
-        y_mid = fx.lerp(LOGO_Y_INTRO, LOGO_Y_MENU, m)
-        scale = fx.lerp(1.0, .72, m)
+        tx, ty, ts = self.logo_target()
+        x_mid = fx.lerp(w.W // 2, tx, m)
+        y_mid = fx.lerp(LOGO_Y_INTRO, ty, m)
+        scale = fx.lerp(1.0, ts, m)
         # letters drop in one by one
         canvas = pygame.Surface((self.logo_w + 8, self.logo_h + 120), pygame.SRCALPHA)
         x = 0
@@ -186,107 +189,135 @@ class TitleScene(Scene):
         if scale != 1.0:
             canvas = pygame.transform.smoothscale(
                 canvas, (round(canvas.get_width() * scale), round(canvas.get_height() * scale)))
-        rect = canvas.get_rect(center=(w.W // 2, round(y_mid)))
+        rect = canvas.get_rect(center=(round(x_mid), round(y_mid)))
         surf.blit(canvas, rect)
-        rect = rect.inflate(0, -round(120 * scale))      # just the letters, for the subtitle
-        # the subtitle between two brass rules
-        k = fx.progress(intro, 1.25, .6)
+        rect = rect.inflate(0, -round(120 * scale))      # just the letters
+        # a brass rule drawn out under the letters, with a glint running along it
+        k = fx.ease_out(fx.progress(intro, 1.1, .7))
         if k > 0:
-            sub = w.spaced("AI  ARENA", round(fx.lerp(20, 16, m)), t.ACCENT, spacing=.55)
-            y = rect.bottom + round(fx.lerp(6, 2, m))
-            sr = w.blit_at(surf, sub, "midtop", (w.W // 2, y), round(255 * k))
-            reach = round(fx.lerp(150, 110, m) * fx.ease_out(k))
-            cy = sr.centery
-            pygame.draw.line(surf, t.ACCENT, (sr.left - 18 - reach, cy), (sr.left - 18, cy), 2)
-            pygame.draw.line(surf, t.ACCENT, (sr.right + 18, cy), (sr.right + 18 + reach, cy), 2)
+            y = rect.bottom + round(fx.lerp(10, 6, m))
+            half = rect.w / 2 * k
+            cx = rect.centerx
+            pygame.draw.line(surf, t.ACCENT, (cx - half, y), (cx + half, y), 3)
+            glint = (self.t * .45) % 1.6
+            if glint < 1:
+                gx = rect.left + rect.w * glint
+                layer = pygame.Surface((60, 9), pygame.SRCALPHA)
+                for i in range(30):
+                    a = round(160 * (1 - abs(i - 15) / 15))
+                    pygame.draw.line(layer, (255, 236, 190, a), (i * 2, 4), (i * 2 + 1, 4), 3)
+                surf.blit(layer, (gx - 30, y - 4))
 
     def draw_menu(self, surf) -> None:
+        self.draw_list_menu(surf)
+
+    def draw_list_menu(self, surf) -> None:
+        """A column of mode names on the left, a large moving picture of the focused one."""
         since = self.t - self.menu_at
-        for i, (_mode, title, line) in enumerate(MODES):
-            k = fx.ease_out(fx.progress(since, .18 + i * .06, .4))
+        target = self.rects[self.focus].y
+        self.bar_y = target if self.bar_y is None else fx.lerp(self.bar_y, target, .3)
+        if self.focus < 4:
+            bar = pygame.Rect(40, round(self.bar_y), 410, 56)
+            layer = pygame.Surface(bar.size, pygame.SRCALPHA)
+            for x in range(bar.w):                           # brass fading to the right
+                a = round(120 * (1 - x / bar.w) ** 1.5)
+                pygame.draw.line(layer, (227, 163, 59, a), (x, 0), (x, bar.h))
+            surf.blit(layer, bar.topleft)
+            pygame.draw.rect(surf, t.ACCENT, (40, round(self.bar_y), 4, 56))
+        for i, (_mode, title, _line, _detail) in enumerate(MODES):
+            k = fx.ease_out(fx.progress(since, .12 + i * .06, .35))
             if k <= 0:
                 continue
-            rect = self.rects[i].move(0, round((1 - k) * 30))
-            self.draw_tile(surf, rect, i, title, line, round(255 * k))
-        k = fx.ease_out(fx.progress(since, .45, .4))
-        if k > 0:
-            for i, words in ((4, "SETTINGS"), (5, "QUIT")):
-                rect = self.rects[i]
-                focused = self.focus == i
-                pygame.draw.rect(surf, t.SURFACE_HOVER if focused else t.BG, rect,
-                                 border_radius=t.RADIUS)
-                pygame.draw.rect(surf, t.ACCENT if focused else t.BORDER, rect, 2 if focused else 1,
-                                 border_radius=t.RADIUS)
-                w.blit_at(surf, w.spaced(words, 14, t.TEXT if focused else t.MUTED, spacing=.25),
-                          "center", rect.center)
-            w.hints(surf, [("↑↓←→", "Choose"), ("ENTER", "Select"), ("ESC", "Back")])
-
-    def draw_tile(self, surf, rect, i, title, line, alpha) -> None:
-        focused = self.focus == i
-        if focused:
-            rect = rect.move(0, -3)
-        layer = pygame.Surface(rect.size, pygame.SRCALPHA)
-        base = pygame.Color(t.SURFACE_HOVER if focused else t.SURFACE)
-        layer.fill((base.r, base.g, base.b, round(alpha * (.96 if focused else .88))))
-        surf.blit(layer, rect.topleft)
-        if focused:
-            glow = pygame.Surface((rect.w + 12, rect.h + 12), pygame.SRCALPHA)
-            pygame.draw.rect(glow, (227, 163, 59, 50), glow.get_rect(), 4, border_radius=8)
-            surf.blit(glow, (rect.x - 6, rect.y - 6))
-        pygame.draw.rect(surf, t.ACCENT if focused else t.BORDER, rect, 2 if focused else 1,
-                         border_radius=t.RADIUS)
-        art = pygame.Rect(rect.x + 16, rect.y + 16, rect.h - 32, rect.h - 32)
-        self.draw_art(surf, art, i, focused)
-        x = art.right + 22
-        head = w.spaced(title, 26, t.TEXT, spacing=.08)
-        w.blit_at(surf, head, "topleft", (x, rect.y + 30), alpha)
-        t.text(surf, line, (x, rect.y + 72), t.MUTED if not focused else t.TEXT, 15,
-               width=rect.right - x - 40)
-        if focused:
-            ax = rect.right - 22 + round(math.sin(self.t * 6) * 3)
-            pygame.draw.polygon(surf, t.ACCENT, [(ax - 8, rect.centery - 8), (ax, rect.centery),
-                                                (ax - 8, rect.centery + 8)])
+            rect = self.rects[i]
+            focused = self.focus == i
+            x = rect.x + 16 + round((1 - k) * -40) + (8 if focused else 0)
+            color = t.TEXT if focused else t.MUTED
+            w.blit_at(surf, w.spaced(title, 30, color, spacing=.1), "midleft", (x, rect.centery),
+                      round(255 * k))
+        k = fx.ease_out(fx.progress(since, .4, .35))
+        for i, words in ((4, "SETTINGS"), (5, "QUIT")):
+            rect = self.rects[i]
+            focused = self.focus == i
+            color = t.ACCENT if focused else t.FAINT
+            label = w.spaced(words, 15, color, spacing=.3)
+            r = w.blit_at(surf, label, "midleft", (rect.x + 16 + (8 if focused else 0), rect.centery),
+                          round(255 * k))
+            if focused:
+                pygame.draw.polygon(surf, t.ACCENT, [(r.x - 16, r.centery - 5), (r.x - 8, r.centery),
+                                                    (r.x - 16, r.centery + 5)])
+        # the picture
+        k = fx.ease_out(fx.progress(since, .2, .45))
+        if k <= 0:
+            return
+        panel = pygame.Rect(512, 220, 380, 380).move(round((1 - k) * 60), 0)
+        if self.focus < 4:                    # the picture is the panel: no frame around it
+            _mode, _title, line, detail = MODES[self.focus]
+            art = pygame.Rect(panel.x, panel.y, panel.w, 300)
+            self.draw_art(surf, art, self.focus, True)
+            pygame.draw.rect(surf, t.BORDER, art, 1, border_radius=t.RADIUS_SM)
+            t.text(surf, line, (art.x, art.bottom + 20), t.TEXT, 20, True, "topleft")
+            t.text(surf, detail, (art.x, art.bottom + 50), t.MUTED, 14, False, "topleft")
+        else:
+            words = ("Sound, music, AI speed and display." if self.focus == 4
+                     else "See you next time.")
+            t.text(surf, words, (panel.x, panel.y + 120), t.MUTED, 16, False, "topleft")
+        w.hints(surf, [("↑↓", "Choose"), ("ENTER", "Select"), ("ESC", "Back")])
 
     def draw_art(self, surf, box, i, focused) -> None:
-        """A small picture per mode, drawn from the game's own pieces."""
+        """A picture per mode, drawn from the game's own pieces at any size."""
         pygame.draw.rect(surf, t.SEA_DARK, box, border_radius=t.RADIUS_SM)
-        bob = math.sin(self.t * 3) * 2 if focused else 0
-        if i in (0, 1):
-            left = emblem("anchor", "you", 44) if i == 0 else emblem("radar", "planner", 44)
-            right = emblem("network", "network", 44, "D")
-            surf.blit(left, left.get_rect(center=(box.x + 26, box.y + 26 + bob)))
-            surf.blit(right, right.get_rect(center=(box.right - 26, box.bottom - 26 - bob)))
-            vs = w.spaced("VS", 14, t.ACCENT, spacing=.1)
-            w.blit_at(surf, vs, "center", (box.right - 26, box.y + 24))
+        s = min(box.w, box.h)
+        bob = math.sin(self.t * 3) * s * .02 if focused else 0
+        if i in (0, 1):                          # the two emblems face each other across the box
+            size = round(min(box.h * .6, box.w * .36))
+            left = emblem("anchor", "you", size) if i == 0 else emblem("radar", "planner", size)
+            right = emblem("network", "network", size, "D")
+            pad = round(box.w * .07)
+            top = box.centery - size // 2
+            surf.blit(left, (box.x + pad, top + bob))
+            surf.blit(right, (box.right - pad - size, top - bob))
+            vs = w.spaced("VS", max(12, round(s * .12)), t.ACCENT, spacing=.1)
+            w.blit_at(surf, vs, "center", (box.centerx, box.centery + round(s * .24)))
+            if focused:                                      # a shell arcing between them
+                k = (self.t * .9) % 1
+                sx = fx.lerp(box.x + pad + size * .8, box.right - pad - size * .8, k)
+                sy = box.centery - size * .1 - math.sin(k * math.pi) * s * .28
+                pygame.draw.circle(surf, (255, 230, 170), (round(sx), round(sy)), max(2, s // 60))
             return
-        inner = box.inflate(-18, -18)
+        box = pygame.Rect(0, 0, s, s).move(box.centerx - s // 2, box.centery - s // 2)
+        inner = box.inflate(-round(s * .14), -round(s * .14))
         n = 4
         p = inner.w / n
         sea = pygame.Rect(inner.x, inner.y, round(p * n), round(p * n))
         pygame.draw.rect(surf, t.SEA, sea)
+
+        def cell_rect(c, pad=1):
+            return pygame.Rect(round(sea.x + (c % n) * p) + pad, round(sea.y + (c // n) * p) + pad,
+                               round(p) - 2 * pad, round(p) - 2 * pad)
         if i == 3:
             heat = [.1, .3, .55, .2, .25, .7, 1.0, .4, .15, .5, .65, .3, .05, .2, .3, .1]
             for c, h in enumerate(heat):
-                cell = pygame.Rect(round(sea.x + (c % n) * p) + 1, round(sea.y + (c // n) * p) + 1,
-                                   round(p) - 2, round(p) - 2)
-                k = h if not focused else fx.clamp(h * (.85 + .3 * math.sin(self.t * 2 + c)))
+                cell = cell_rect(c)
+                k = h if not focused else fx.clamp(h * (.8 + .35 * math.sin(self.t * 2 + c)))
                 layer = pygame.Surface(cell.size, pygame.SRCALPHA)
                 layer.fill((*t.HEAT, round(200 * k)))
                 surf.blit(layer, cell)
         for g in range(1, n):
             pygame.draw.line(surf, "#3d7393", (sea.x + g * p, sea.y), (sea.x + g * p, sea.bottom))
             pygame.draw.line(surf, "#3d7393", (sea.x, sea.y + g * p), (sea.right, sea.y + g * p))
-        if i == 2:
-            hit = (round(sea.x + 1.5 * p), round(sea.y + 2.5 * p))
-            pygame.draw.circle(surf, t.HIT_RIM, hit, 6)
-            pygame.draw.circle(surf, t.HIT, hit, 4)
-            miss = (round(sea.x + .5 * p), round(sea.y + .5 * p))
-            pygame.draw.circle(surf, t.PEG, miss, 3)
-            c = 7 if not focused else (6 + int(self.t * 1.5) % 3)
-            cell = pygame.Rect(round(sea.x + (c % n) * p), round(sea.y + (c // n) * p), round(p), round(p))
-            cell = cell.inflate(-3, -3)
-            for (x, y), (dx, dy) in (((cell.left, cell.top), (1, 1)), ((cell.right, cell.top), (-1, 1)),
-                                     ((cell.left, cell.bottom), (1, -1)),
-                                     ((cell.right, cell.bottom), (-1, -1))):
-                pygame.draw.line(surf, t.ACCENT, (x, y), (x + 6 * dx, y), 2)
-                pygame.draw.line(surf, t.ACCENT, (x, y), (x, y + 6 * dy), 2)
+        if i == 3:
+            self.bracket(surf, cell_rect(6, 3), max(4, round(p * .25)))
+            return
+        hit = cell_rect(9).center
+        pygame.draw.circle(surf, t.HIT_RIM, hit, max(4, round(p * .2)))
+        pygame.draw.circle(surf, t.HIT, hit, max(3, round(p * .15)))
+        pygame.draw.circle(surf, t.PEG, cell_rect(0).center, max(2, round(p * .1)))
+        c = 7 if not focused else (5 + int(self.t * 1.2) % 3)
+        self.bracket(surf, cell_rect(c, 3), max(4, round(p * .25)))
+
+    def bracket(self, surf, cell, arm) -> None:
+        for (x, y), (dx, dy) in (((cell.left, cell.top), (1, 1)), ((cell.right, cell.top), (-1, 1)),
+                                 ((cell.left, cell.bottom), (1, -1)),
+                                 ((cell.right, cell.bottom), (-1, -1))):
+            pygame.draw.line(surf, t.ACCENT, (x, y), (x + arm * dx, y), 2)
+            pygame.draw.line(surf, t.ACCENT, (x, y), (x, y + arm * dy), 2)

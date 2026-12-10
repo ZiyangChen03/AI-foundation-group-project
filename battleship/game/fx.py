@@ -59,7 +59,13 @@ class Particles:
 
     def __init__(self, seed: int = 0):
         self.items: list[list] = []
+        self.rings: list[list] = []      # [x, y, color, radius, age, life, width]
         self.rng = random.Random(seed)
+
+    def ring(self, pos, color, radius: float, life: float = .6, width: int = 2,
+             delay: float = 0.0) -> None:
+        """A circle that grows to ``radius`` and fades: a ripple or a shock wave."""
+        self.rings.append([pos[0], pos[1], pygame.Color(color), radius, -delay, life, width])
 
     def burst(self, pos, color, count=16, speed=(60, 220), life=(.35, .8), size=(2, 4),
               gravity=420.0, spread=math.tau, angle=-math.pi / 2, drag=0.0):
@@ -84,9 +90,21 @@ class Particles:
             p[1] += p[3] * dt
             alive.append(p)
         self.items = alive
+        for r in self.rings:
+            r[4] += dt
+        self.rings = [r for r in self.rings if r[4] < r[5]]
 
     def draw(self, surf: pygame.Surface, offset=(0, 0)) -> None:
         ox, oy = offset
+        for x, y, color, radius, age, life, width in self.rings:
+            if age < 0:
+                continue
+            k = age / life
+            r = max(2, round(radius * ease_out(k)))
+            layer = pygame.Surface((r * 2 + 4, r * 2 + 4), pygame.SRCALPHA)
+            pygame.draw.circle(layer, (color.r, color.g, color.b, round(220 * (1 - k) ** 1.5)),
+                               (r + 2, r + 2), r, width)
+            surf.blit(layer, (x + ox - r - 2, y + oy - r - 2))
         for x, y, _, _, left, life, color, size, _, _ in self.items:
             k = left / life
             r = max(1, round(size * (.4 + .6 * k)))
@@ -96,7 +114,7 @@ class Particles:
             surf.blit(dot, (x + ox - r - 1, y + oy - r - 1))
 
     def __len__(self) -> int:
-        return len(self.items)
+        return len(self.items) + len(self.rings)
 
 
 class Shake:
