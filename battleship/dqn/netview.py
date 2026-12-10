@@ -243,33 +243,82 @@ class NetworkView:
         self._draw_notes(screen, st, stage, channel, x0 + box + 24, y0)
 
     def _draw_notes(self, screen, st: Stage, stage: int, channel: int, x: int, y: int) -> None:
+        """Left: the selected map and the next shot's sum. Right: what Q, V, A
+        and mean A mean, with this board's numbers."""
         tr = self.trace
         m = st.maps[channel]
         name = st.names[channel] if st.names else f"channel {channel + 1} of {st.maps.shape[0]}"
-        width = self.area.right - x
+        split = x + (self.area.right - x) * 46 // 100
+        width = split - x - 16
         lines = [(f"{st.title}: {name}", t.TEXT, True),
                  (st.detail, t.MUTED, False)]
         if stage == 0:
-            lines.append(("The board as the network sees it: one fact per plane.", t.MUTED, False))
+            lines.append(("The board as the network sees it", t.MUTED, False))
         elif st.title == "A":
-            lines.append(("A: how much better than average each square is.", t.MUTED, False))
+            lines.append(("One advantage per square", t.MUTED, False))
         else:
             active = int((m > 0).sum())
-            lines.append((f"{active} of {m.numel()} squares active (ReLU keeps only > 0), "
-                          f"largest {float(m.max()):.2f}", t.MUTED, False))
+            lines.append((f"{active} of {m.numel()} squares > 0, largest {float(m.max()):.2f}",
+                          t.MUTED, False))
             if active == 0:
-                lines.append(("All zero here: this pattern is absent on this board.", t.FAINT,
-                              False))
+                lines.append(("All zero: pattern absent here", t.FAINT, False))
         lines.append(("", t.MUTED, False))
         if self.target is not None:
             r, c = divmod(self.target, self.config.size)
             a, q = float(tr.advantage[r, c]), float(tr.q[r, c])
             res = f" + {tr.residual:g} x density" if tr.residual else ""
-            lines += [(f"Next shot {label(self.target, self.config)} (ringed):", t.ACCENT, True),
+            lines += [(f"Next shot {label(self.target, self.config)} (ringed)", t.ACCENT, True),
                       (f"Q = V + A - mean A{res}", t.TEXT, False),
-                      (f"   = {tr.value:.2f} {'+' if a >= 0 else '-'} {abs(a):.2f} "
+                      (f"= {tr.value:.2f} {'+' if a >= 0 else '-'} {abs(a):.2f} "
                        f"{'-' if tr.a_mean >= 0 else '+'} {abs(tr.a_mean):.2f}"
-                       + (" + ..." if res else "") + f" = {q:.2f}", t.TEXT, False),
-                      (f"about {-q:.1f} shots left, the highest Q of any square", t.MUTED, False)]
+                       + (" + ..." if res else "") + f" = {q:.2f}", t.TEXT, False)]
         for i, (words, colour, bold) in enumerate(lines):
             t.text(screen, words, (x, y + 21 * i), colour, t.LABEL, bold, width=width)
+        self._draw_glossary(screen, split, y, self.area.right - split)
+
+    def _draw_glossary(self, screen, x: int, y: int, width: int) -> None:
+        """Q, V, A and mean A in words, with the numbers of the next shot."""
+        tr = self.trace
+        untried = int(torch.isfinite(tr.q).sum())
+        pygame.draw.line(screen, t.BORDER, (x - 10, y), (x - 10, y + self.DETAIL_SIZE))
+        t.text(screen, "What the numbers mean", (x, y), t.TEXT, t.LABEL, True, width=width)
+        if self.target is None:
+            entries = [("Q", "minus the shots still needed if the agent fires at a square now. "
+                             "It fires at the highest Q.")]
+        else:
+            r, c = divmod(self.target, self.config.size)
+            a, q = float(tr.advantage[r, c]), float(tr.q[r, c])
+            square = label(self.target, self.config)
+            entries = [
+                ("V", f"{tr.value:.2f}: the whole board's value. The network expects about "
+                      f"{-tr.value:.1f} more shots here, whichever square it picks."),
+                ("A", f"{a:+.2f} at {square}: how much better or worse this square is "
+                      "than the others."),
+                ("mean A", f"{tr.a_mean:.2f}: the average A over the {untried} untried squares. "
+                           "Subtracting it keeps V equal to the average Q."),
+                ("Q", f"{q:.2f} at {square}: about {-q:.1f} shots left if it fires there. "
+                      "Every square gets a Q; the highest is fired."),
+            ]
+        line = 16
+        row = y + 24
+        f = t.font(t.CAPTION)
+        for key, words in entries:
+            t.text(screen, key, (x, row), t.ACCENT, t.CAPTION, True)
+            indent = 58
+            for part in _wrap(words, f, width - indent):
+                t.text(screen, part, (x + indent, row), t.MUTED, t.CAPTION)
+                row += line
+            row += 4
+
+
+def _wrap(words: str, font: pygame.font.Font, width: int) -> list[str]:
+    """Split ``words`` into lines no wider than ``width`` pixels."""
+    lines, current = [], ""
+    for word in words.split():
+        trial = f"{current} {word}".strip()
+        if current and font.size(trial)[0] > width:
+            lines.append(current)
+            current = word
+        else:
+            current = trial
+    return lines + ([current] if current else [])
