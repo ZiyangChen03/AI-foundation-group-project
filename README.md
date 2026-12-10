@@ -13,17 +13,27 @@ This project uses [uv](https://docs.astral.sh/uv/) so everyone shares the same e
    uv run battleship_4x4.py
    ```
    uv will download Python 3.12, create `.venv/`, and install the locked dependencies automatically.
-   For the 10×10 board: `uv run python -m battleship.ui --board classic`.
+   For the 10×10 board offered first: `uv run python -m battleship.ui --board classic`.
 
-   The game opens on a title screen: **Play** (you take the shots), **Watch an agent**
-   and **Versus** (two players race to sink each other's fleet, one shot each in turn;
-   any two agents, or you against one). The board size is set there too. Watch and
-   Versus open a roster of every agent and every trained model found on disk, each
-   with its average shots, and a panel that describes the one you are on. Learned
-   agents load their saved model, so nothing is retrained; one that has not been
-   trained yet, or cannot play on this board, says why. In a game, **M** returns to
-   the menu. `--hand` skips the menu and plays by hand; `--agent NAME` skips it and
-   watches an agent.
+   The game opens on a title screen with four modes:
+
+   - **You vs AI**: choose the waters (Harbor 4×4 or Open Sea 10×10), pick an
+     opponent on the fighter-select screen, deploy your fleet, then trade shots
+     until one fleet is sunk. Rematches alternate who fires first and keep a series score.
+   - **AI vs AI**: pick player 1 and player 2 and watch them race (Space pauses,
+     Tab changes the speed, H shows both fleets).
+   - **Solo hunt**: sink a hidden fleet yourself; the side panel ranks your shot
+     count against every AI's average on that board.
+   - **AI Lab**: watch one AI play while its heat map, Q* or information gain is
+     drawn on each square (keys 1, 2, 3).
+
+   The fighter grid lists every agent and every trained model found on disk, with
+   its average shots and rank on that board, all taken from the project's results.
+   Learned agents load their saved model while the VS screen plays; one that has not
+   been trained, or cannot play on this board, is shown locked with the reason.
+   Esc pauses any game. Settings (sound, AI speed, fullscreen) are saved in `.cache/`.
+   `--hand` goes straight to Solo hunt, `--agent NAME` straight to the AI Lab, and
+   `--mute` turns the sound effects off. The code is in `battleship/game/`.
 
 ### Evaluate agents and run tests
 
@@ -70,14 +80,15 @@ Without revealed sunk cells, probability density drops to 10.13 while the belief
 stays at 8.91. Design, verification and 10×10 results:
 [docs/design_belief_pomdp.md](docs/design_belief_pomdp.md).
 
-Watch an agent play, with its belief shown on the board:
+Open the AI Lab on an agent, with its belief shown on the board:
 
 ```bash
-uv run battleship_4x4.py                     # start menu: play, watch an agent or saved model, versus
-uv run battleship_4x4.py --agent optimal     # skip the menu: belief, optimal, rollout, infogain,
-                                             # density, hunt or random
+uv run battleship_4x4.py --agent belief      # or optimal, rollout, density, hunt, random
+uv run battleship_4x4.py --agent optimal --show q   # Q* (expected shots left) on each square,
+                                                    # one shot per Space (--auto: play on)
+uv run battleship_4x4.py --agent infogain --show i  # information gain (bits) on each square
 uv run battleship_4x4.py --board classic --agent belief   # the same on 10×10
-uv run scripts/show_q_values.py --play 12    # Q* for every square in the terminal, move by move
+uv run scripts/show_q_values.py --play 12    # the same numbers in the terminal, move by move
 uv run scripts/verify_belief.py              # checks for the POMDP agent (~5 min)
 ```
 

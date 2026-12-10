@@ -1,4 +1,4 @@
-"""Launch the 4 x 4 Battleship game. The code lives in the battleship package."""
+"""Launch the Battleship game. The code lives in battleship/game/."""
 
 from battleship.ui import main
 
