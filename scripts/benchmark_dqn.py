@@ -24,7 +24,10 @@ layouts, so this measures how well the agent plays this game, not how it
 generalizes to boards it has not seen.
 
 Shots are also split into hunting (no open hit on the board) and targeting
-(an unsunk hit is showing).
+(an unsunk hit is showing). Std and Worst are over the individual games; ms /
+shot is the agent's own decision time (``select_shot``), measured while
+``--jobs`` games run in parallel, so it is comparable between agents in one
+table rather than an absolute speed.
 """
 
 import argparse
@@ -77,7 +80,7 @@ def play(job):
             record = play_solo(agent, config, seed=g)
         else:
             record = play_solo(agent, config, layout=LAYOUTS[g // samples], agent_seed=g)
-        out.append((g, record.num_shots, targeting_shots(record)))
+        out.append((g, record.num_shots, targeting_shots(record), sum(record.move_times)))
     return spec, out
 
 
@@ -117,14 +120,16 @@ def main(argv=None):
     shots = {spec: {} for spec in names}
     with ProcessPoolExecutor(args.jobs) as pool:
         for spec, rows in pool.map(play, jobs):
-            for g, n, t in rows:
-                shots[spec][g] = (n, t)
+            for g, n, t, seconds in rows:
+                shots[spec][g] = (n, t, seconds)
 
     results = []
     for spec, name in names.items():
         s = [shots[spec][g][0] for g in games]
         t = [shots[spec][g][1] for g in games]
+        seconds = sum(shots[spec][g][2] for g in games)
         row = dict(agent=name, games=len(s), mean=st.mean(s), median=st.median(s),
+                   std=st.stdev(s), worst=max(s), ms_per_shot=1000 * seconds / sum(s),
                    hunting=st.mean(a - b for a, b in zip(s, t)), targeting=st.mean(t))
         if args.board == "classic":                   # boards are a sample of all boards
             row.update(ci95=1.96 * st.stdev(s) / len(s) ** .5)
@@ -148,16 +153,18 @@ def main(argv=None):
     what = (f"10x10, seeds 0-{args.games - 1}" if args.board == "classic"
             else f"4x4, all 264 layouts x {samples} agent seeds (expected shots)")
     lines = [f"# DQN benchmark: {what}", "",
-             "| Agent | Mean shots | ± 95% | Median | Hunting | Targeting | Paired vs density (95%) |",
-             "|---|---:|---:|---:|---:|---:|---:|"]
+             "| Agent | Mean shots | ± 95% | Std | Median | Worst | Hunting | Targeting "
+             "| ms / shot | Paired vs density (95%) |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     digits = 2 if args.board == "classic" else 3        # 4x4 margins are a few thousandths
     for r in results:
         paired = (f"{r['vs_density']:+.{digits}f} ± {r['vs_density_ci95']:.{digits}f}"
                   if "vs_density" in r else "-")
-        played = (f"{r['median']:.1f} | {r['hunting']:.2f} | {r['targeting']:.2f}" if "median" in r
-                  else "- | - | -")
+        played = (f"{r['std']:.2f} | {r['median']:.1f} | {r['worst']} | {r['hunting']:.2f} | "
+                  f"{r['targeting']:.2f} | {r['ms_per_shot']:.3f}" if "median" in r
+                  else "- | - | - | - | - | -")
         lines.append(f"| {r['agent']} | {r['mean']:.3f} | {r['ci95']:.{digits}f} | {played} | {paired} |")
-    lines.append(f"\n{time.time() - started:.0f} s")
+    lines.append(f"\n{time.time() - started:.0f} s, {args.jobs} games in parallel")
     text = "\n".join(lines)
     print(text)
     out = args.out or Path("results/dqn") / f"benchmark_{args.board}"

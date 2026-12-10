@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" font-family="sans-serif" font-size="12">
+<rect width="640" height="360" fill="white"/>
+<line x1="56" x2="624" y1="316.0" y2="316.0" stroke="#e5e5e5"/><text x="50" y="320.0" text-anchor="end" fill="#555">8.53</text>
+<line x1="56" x2="624" y1="256.0" y2="256.0" stroke="#e5e5e5"/><text x="50" y="260.0" text-anchor="end" fill="#555">9.68</text>
+<line x1="56" x2="624" y1="196.0" y2="196.0" stroke="#e5e5e5"/><text x="50" y="200.0" text-anchor="end" fill="#555">10.83</text>
+<line x1="56" x2="624" y1="136.0" y2="136.0" stroke="#e5e5e5"/><text x="50" y="140.0" text-anchor="end" fill="#555">11.98</text>
+<line x1="56" x2="624" y1="76.0" y2="76.0" stroke="#e5e5e5"/><text x="50" y="80.0" text-anchor="end" fill="#555">13.14</text>
+<line x1="56" x2="624" y1="16.0" y2="16.0" stroke="#e5e5e5"/><text x="50" y="20.0" text-anchor="end" fill="#555">14.29</text>
+<text x="56.0" y="332" text-anchor="middle" fill="#555">0k</text>
+<text x="198.0" y="332" text-anchor="middle" fill="#555">25k</text>
+<text x="340.0" y="332" text-anchor="middle" fill="#555">50k</text>
+<text x="482.0" y="332" text-anchor="middle" fill="#555">75k</text>
+<text x="624.0" y="332" text-anchor="middle" fill="#555">100k</text>
+<text x="340.0" y="352" text-anchor="middle" fill="#333">training games</text>
+<text transform="translate(14 166.0) rotate(-90)" text-anchor="middle" fill="#333">expected shots</text>
+<polygon points="56.0,48.8 112.8,235.5 169.6,268.4 226.4,284.8 283.2,279.7 340.0,289.0 396.8,290.5 453.6,295.9 510.4,293.5 567.2,300.0 624.0,295.3 624.0,300.0 567.2,300.2 510.4,299.0 453.6,299.8 396.8,299.4 340.0,298.0 283.2,292.7 226.4,296.3 169.6,289.2 112.8,259.6 56.0,53.9" fill="#c0392b" fill-opacity="0.15"/>
+<polyline points="56.0,50.5 112.8,250.8 169.6,280.5 226.4,290.9 283.2,287.7 340.0,293.8 396.8,294.9 453.6,297.4 510.4,297.1 567.2,300.1 624.0,298.0" fill="none" stroke="#c0392b" stroke-width="2"/>
+<rect x="414" y="22" width="12" height="3" fill="#c0392b"/><text x="432" y="27" fill="#333">DQN-A (board)</text>
+<polygon points="56.0,29.6 112.8,269.4 169.6,292.1 226.4,291.3 283.2,290.7 340.0,297.4 396.8,296.8 453.6,289.9 510.4,298.6 567.2,299.4 624.0,299.2 624.0,302.4 567.2,301.0 510.4,300.0 453.6,300.4 396.8,301.4 340.0,299.4 283.2,298.8 226.4,297.8 169.6,295.3 112.8,285.2 56.0,59.6" fill="#1f5f8b" fill-opacity="0.15"/>
+<polyline points="56.0,48.4 112.8,278.6 169.6,293.9 226.4,295.1 283.2,294.9 340.0,298.6 396.8,299.0 453.6,296.0 510.4,299.2 567.2,300.2 624.0,300.9" fill="none" stroke="#1f5f8b" stroke-width="2"/>
+<rect x="414" y="40" width="12" height="3" fill="#1f5f8b"/><text x="432" y="45" fill="#333">DQN-D (+ density and parity)</text>
+</svg>
