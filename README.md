@@ -10,20 +10,40 @@ This project uses [uv](https://docs.astral.sh/uv/) so everyone shares the same e
    - Windows: `winget install astral-sh.uv` (or `powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`)
 2. Clone the repo and run the game:
    ```bash
-   uv run battleship_4x4.py
+   uv run battleship
    ```
    uv will download Python 3.12, create `.venv/`, and install the locked dependencies automatically.
-   For the 10×10 board: `uv run python -m battleship.ui --board classic`.
+   For the 10×10 board offered first: `uv run battleship --board classic`.
+   The old command, `uv run battleship_4x4.py`, still works and takes the same options.
 
-   The game opens on a title screen: **Play** (you take the shots), **Watch an agent**
-   and **Versus** (two players race to sink each other's fleet, one shot each in turn;
-   any two agents, or you against one). The board size is set there too. Watch and
-   Versus open a roster of every agent and every trained model found on disk, each
-   with its average shots, and a panel that describes the one you are on. Learned
-   agents load their saved model, so nothing is retrained; one that has not been
-   trained yet, or cannot play on this board, says why. In a game, **M** returns to
-   the menu. `--hand` skips the menu and plays by hand; `--agent NAME` skips it and
-   watches an agent.
+   The game opens on a title screen with four modes:
+
+   - **You vs AI**: choose the waters (Harbor 4×4 or Open Sea 10×10), pick an
+     opponent on the player-select screen, deploy your fleet, then trade shots
+     until one fleet is sunk. Rematches alternate who fires first and keep a series score.
+   - **AI vs AI**: pick player 1 and player 2 and watch them race (Space pauses,
+     Tab changes the speed, H shows both fleets).
+   - **Solo hunt**: sink a hidden fleet yourself; the side panel ranks your shot
+     count against every AI's average on that board.
+   - **AI Lab**: watch one AI play while you see what it believes (keys 1-4): its heat
+     map; for DQNs and Q-tables, what training taught it (−Q, its own guess of the
+     shots left); the exact Q*; and the information gain. On 4×4 each shot also gets
+     a verdict: optimal, or how many expected shots it cost.
+
+   The player grid lists every agent and every trained model found on disk, with
+   its average shots and rank on that board, all taken from the project's results.
+   Learned agents load their saved model while the VS screen plays; one that has not
+   been trained, or cannot play on this board, is shown locked with the reason.
+   Esc pauses any game. F11, Alt+Enter or the window's maximize button switches to
+   fullscreen, and the picture stays sharp at any window size. THEME (on the main menu
+   and in the pause menu) switches between three looks, each with its own frame, fonts
+   and sound: STANDARD (a ship's chart room), CYBER (a neon hacker terminal) and ARCADE
+   (a pixel-art cabinet). Settings (sound, music, AI speed) and the look are saved in
+   `.cache/`. The effects and the two music loops are synthesized when the game starts,
+   so there are no audio files; the bundled fonts in `battleship/game/fonts/` are under
+   the SIL Open Font License. `--hand` goes straight to Solo hunt, `--agent NAME`
+   straight to the AI Lab, and `--mute` turns the sound off. The code is in
+   `battleship/game/`.
 
 ### Evaluate agents and run tests
 
@@ -64,42 +84,36 @@ random (as the runner does), exact expected shots:
 | belief, optimal planner | 8.746 |
 | belief, rollout planner | 8.765 |
 | belief, greedy (default) | 8.913 |
-| probability density | 8.92 |
+| probability density | 8.909 |
 
 Without revealed sunk cells, probability density drops to 10.13 while the belief agent
 stays at 8.91. Design, verification and 10×10 results:
 [docs/design_belief_pomdp.md](docs/design_belief_pomdp.md).
 
-Watch an agent play, with its belief shown on the board:
+Open the AI Lab on an agent, with its belief shown on the board:
 
 ```bash
-uv run battleship_4x4.py                     # start menu: play, watch an agent or saved model, versus
-uv run battleship_4x4.py --agent optimal     # skip the menu: belief, optimal, rollout, infogain,
-                                             # density, hunt or random
-uv run battleship_4x4.py --board classic --agent belief   # the same on 10×10
-uv run scripts/show_q_values.py --play 12    # Q* for every square in the terminal, move by move
-uv run scripts/verify_belief.py              # checks for the POMDP agent (~5 min)
+uv run battleship --agent belief                  # or optimal, rollout, density, hunt, random
+uv run battleship --agent optimal --show q        # Q* (expected shots left) on each square,
+                                                  # one shot per Space (--auto: play on)
+uv run battleship --agent infogain --show i       # information gain (bits) on each square
+uv run battleship --board classic --agent belief  # the same on 10×10
+uv run scripts/show_q_values.py --play 12         # the same numbers in the terminal, move by move
+uv run scripts/verify_belief.py                   # checks for the POMDP agent (~5 min)
 ```
 
-Keys while watching: `Space` one shot, `A` pause / play, `Q` Q* (expected shots
-left) on each square, `I` information gain in bits, `H` show the hidden ships,
-`N` new game, `M` start menu, `Esc` quit.
+Keys in the AI Lab: `Space` one shot, `A` auto play / stop, `1`–`4` the view (heat
+map, learned values, exact Q* = expected shots left, information gain in bits),
+`H` show the hidden ships, `N` new board, `Esc` pause.
 
-For a DQN, `Q` shows the network's own live estimate on every square, on 4×4 and
-10×10: −Q(s, a), the shots it expects to still need if it fires there. Pick a DQN
-in the start menu (`uv run --extra dqn battleship_4x4.py`), or load any checkpoint,
-including the 2×2 window models:
-
-```bash
-uv run --extra dqn python -m battleship.watch --model results/windows_4x4/C_s0/final.pt --show q
-uv run --extra dqn python -m battleship.watch --model results/dqn/classic_density_s0/best.pt --show q
-```
-
-`S` (DQN only) opens the inside of the network on the current board: the input
-planes, the 32 feature maps of every hidden layer, and the A and V heads, with
-Q = V + A − mean A for the next shot. Hover or click a map to read its numbers;
-`Space` keeps firing and every layer updates; `S` goes back to the board. Add
-`--network` to `--model` to start there.
+For a DQN (pick one in the AI Lab of `uv run --extra dqn battleship`, including the
+2×2 window models), `2` shows the network's own live estimate on every square:
+−Q(s, a), the shots it expects to still need if it fires there. `S` opens the inside
+of the network on the current board: the input planes, the feature maps of every
+hidden layer, and the A and V heads, with Q = V + A − mean A for the next shot.
+Hover or click a map to read its numbers; `Space` keeps firing and every layer
+updates; `S` goes back to the board. `scripts/show_dqn_q.py` prints several DQNs'
+Q grids side by side in the terminal.
 
 The optimal and rollout agents solve the 4×4 belief-state MDP on their first move
 (about 10 s). The game client saves that solved table in `.cache/planner/` (ignored
@@ -141,17 +155,18 @@ vectorized games at once (Double DQN, dueling head, replay buffer, target networ
 It is a separate package, so the other agents do not load PyTorch. Results on the
 2,000 test boards (seeds 0–1999, paired against probability density):
 
-| Agent | 10×10 shots | Paired vs density | Training |
-|---|---|---|---|
-| probability density | 44.65 | – | – |
-| DQN-B (board + density input) | 45.85 | +1.20 ± 0.46 | 14 min |
-| DQN-D (board + density + parity input) | 45.93 | +1.28 ± 0.47 | 137 min (CPU) |
-| DQN-C (residual on density) | 46.05 | +1.41 ± 0.46 | 14 min |
-| DQN-A (board only) | 53.00 | +8.35 ± 0.54 | 12 min |
+| Agent | 10×10 shots | Std | Worst | Paired vs density | ms / shot | Training |
+|---|---|---|---|---|---|---|
+| probability density | 44.65 | 9.10 | 73 | – | 0.27 | – |
+| DQN-B (board + density input) | 45.85 | 7.32 | 64 | +1.20 ± 0.46 | 2.6 | 14 min |
+| DQN-D (board + density + parity input) | 45.93 | 7.62 | 65 | +1.28 ± 0.47 | 2.7 | 137 min (CPU) |
+| DQN-C (residual on density) | 46.05 | 7.33 | 62 | +1.41 ± 0.46 | 2.7 | 14 min |
+| DQN-A (board only) | 53.00 | 10.17 | 97 | +8.35 ± 0.54 | 1.4 | 12 min |
 
-On 4×4 the historical board-only DQN final checkpoint reaches 8.924 shots in
-75 s of training, and the density + parity DQN (D) 8.814. Exact random-tie
-probability density is 8.909; the Bellman optimum is 8.746. On 10×10, D is level
+On 4×4, over three training seeds each (exact, `final.pt`), the board-only DQN
+(A) averages 8.871 shots (8.833–8.924) and the density + parity DQN (D) 8.817
+(8.788–8.848); D also learns faster (9.25 against 9.78 after 10k games). Exact
+random-tie probability density is 8.909; the Bellman optimum is 8.746. On 10×10, D is level
 with B (+0.08 ± 0.33 shots, paired). These historical runs use different training budgets from the
 matched comparison below. See [docs/design_dqn.md](docs/design_dqn.md).
 

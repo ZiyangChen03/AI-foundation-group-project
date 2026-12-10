@@ -66,13 +66,6 @@ def _module(name: str) -> bool:
 
 PLAY, HEURISTICS, PLANNERS, Q_LEARNING, DQN = (
     "Play yourself", "Heuristics", "POMDP planners", "Q-learning", "Deep Q-networks")
-GROUPS = {                       # menu order, with one line each
-    PLAY: "Take the shots yourself.",
-    HEURISTICS: "Hand-written rules. Instant, nothing to train.",
-    PLANNERS: "Reason over every ship layout that fits the shots so far.",
-    Q_LEARNING: "Tables learned from play, loaded from disk.",
-    DQN: "Neural networks learned from play, loaded from disk.",
-}
 
 
 # Average shots of the fixed players, from the project's own results:

@@ -48,8 +48,9 @@ scripts/
 tests/
 ```
 
-The old `battleship_4x4.py` was split into `env.py` (the `Battleship` class) and `ui.py`
-(the `BoardApp` class); `battleship_4x4.py` is now a short launcher for the UI.
+The old `battleship_4x4.py` was split into `env.py` (the `Battleship` class) and a
+pygame client, now the `battleship/game/` package; `battleship_4x4.py` is a short
+launcher for it.
 Training and evaluation never import pygame. Everything below is also importable
 directly from `battleship` (e.g. `from battleship import MINI, evaluate`).
 

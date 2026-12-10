@@ -141,7 +141,7 @@ def board_from_results(plan: Planner, shots: list[str]) -> Board:
 def _sunk_cells(plan: Planner, layouts: int, fired: int, cell: int):
     """Cells of the ship a shot at ``cell`` sank, the same in every layout of
     the group, or None if the shot only hit."""
-    for mask, length, with_ship in plan.ships_at[cell]:
+    for mask, _length, with_ship in plan.ships_at[cell]:
         if layouts & with_ship and not mask & ~fired:
             return [c for c in plan.cells if mask >> c & 1]
     return None
@@ -192,9 +192,12 @@ def grid(board: Board, title: str, value, fmt: str, picks: list[int]) -> list[st
     return lines
 
 
+def _mean(value, cells: list[int]) -> float:
+    return sum(value(c) for c in cells) / len(cells)
+
+
 def show(board: Board, history: str = "") -> None:
     size = board.plan.config.size
-    names = lambda cells: ", ".join(name(c, size) for c in cells)
     if history:
         print(f"Shots so far: {history}")
     if board.done():
@@ -217,9 +220,10 @@ def show(board: Board, history: str = "") -> None:
     print(f"  Q* = {left} unhit ship cells + P(miss now) + misses later"
           f"  (averaged over tied cells, as a random tie-break would play)")
     for label, picks in (("greedy fires at", greedy), ("max info gain fires", info), ("optimal fires at", optimal)):
-        avg = lambda f: sum(f(c) for c in picks) / len(picks)
-        print(f"  {label:21s} {names(picks):18s} Q* = {avg(board.q):.3f} = {left} + "
-              f"{avg(lambda c: 1 - board.p_hit(c)):.3f} + {avg(board.misses_later):.3f}"
+        names = ", ".join(name(c, size) for c in picks)
+        p_miss = _mean(lambda c: 1 - board.p_hit(c), picks)
+        print(f"  {label:21s} {names:18s} Q* = {_mean(board.q, picks):.3f} = {left} + "
+              f"{p_miss:.3f} + {_mean(board.misses_later, picks):.3f}"
               + ("  = V*(b)" if picks is optimal else ""))
     print(f"  expected misses left with optimal play: {v - left:.3f}  (V* minus the {left} unhit ship cells)")
     print(f"  playing greedy from here instead:       "

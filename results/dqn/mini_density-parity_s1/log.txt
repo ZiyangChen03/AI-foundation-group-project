@@ -1,0 +1,13 @@
+mini density-parity: NetConfig(channels=32, layers=4, use_density=True, residual=0.0, use_parity=True)  TrainConfig(games=100000, parallel=256, batch=256, replay_ratio=8, buffer=200000, learn_start=5000, lr=0.0003, gamma=1.0, target_every=1000, eps_start=1.0, eps_end=0.02, eps_fraction=0.3, double=True, grad_clip=10.0, eval_every=10000, seed=1, device='cpu')
+games       0  eval  13.45 ± 0.32  train    nan  eps 1.000  loss nan       0s
+games   10005  eval   9.20 ± 0.22  train  13.29  eps 0.673  loss 0.017     140s
+games   20013  eval   8.98 ± 0.20  train  11.20  eps 0.346  loss 0.064     261s
+games   30028  eval   9.00 ± 0.21  train   9.59  eps 0.020  loss 0.110     362s
+games   40012  eval   8.93 ± 0.20  train   9.00  eps 0.020  loss 0.136     458s
+games   50016  eval   8.84 ± 0.20  train   9.00  eps 0.020  loss 0.132     555s
+games   60018  eval   8.86 ± 0.20  train   8.97  eps 0.020  loss 0.136     650s
+games   70018  eval   8.88 ± 0.20  train   8.98  eps 0.020  loss 0.141     745s
+games   80007  eval   8.86 ± 0.20  train   8.97  eps 0.020  loss 0.149    1967s
+games   90004  eval   8.83 ± 0.20  train   8.92  eps 0.020  loss 0.152    2017s
+games  100034  eval   8.79 ± 0.20  train   8.93  eps 0.020  loss 0.154    2107s
+done in 35.3 min; best validation 8.788 at 100034 games; final 8.788

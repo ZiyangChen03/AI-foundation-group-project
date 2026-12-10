@@ -42,7 +42,7 @@ def test_4x4_paired_margin_comes_from_game_by_game_differences(monkeypatch, tmp_
     def fake_play(job):
         spec, board, games, samples = job
         extra = 1 if spec == "belief-greedy" else 0
-        return spec, [(g, 9 + g % 3 + extra, 0) for g in games]
+        return spec, [(g, 9 + g % 3 + extra, 0, 0.001 * (9 + g % 3 + extra)) for g in games]
 
     monkeypatch.setattr(module, "play", fake_play)
     monkeypatch.setattr(module, "ProcessPoolExecutor", _InProcess)
@@ -54,6 +54,12 @@ def test_4x4_paired_margin_comes_from_game_by_game_differences(monkeypatch, tmp_
     assert rows["belief-greedy"]["vs_density"] == pytest.approx(1)
     assert rows["belief-greedy"]["vs_density_ci95"] == 0
     assert "±" in out.with_suffix(".md").read_text(encoding="utf-8")
+    # spread, worst game and decision time come from the individual games
+    assert rows["probability-density"]["worst"] == 11
+    assert rows["belief-greedy"]["worst"] == 12
+    assert rows["probability-density"]["std"] > 0
+    assert rows["probability-density"]["ms_per_shot"] == pytest.approx(1.0)   # 1 ms a shot
+    assert "| Worst |" in out.with_suffix(".md").read_text(encoding="utf-8")
 
 
 def test_4x4_benchmark_needs_two_games_per_layout(capsys):

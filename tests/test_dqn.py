@@ -5,6 +5,7 @@ import pytest
 # PyTorch is an optional extra (`uv run --extra dqn pytest`); without it these
 # tests are skipped and the rest of the suite still runs.
 torch = pytest.importorskip("torch")
+# ruff: noqa: E402  (the imports below must come after the skip above)
 
 from battleship import CLASSIC, MINI, BattleshipEnv, GameConfig, all_layouts, play_solo
 from battleship.agents import ProbabilityDensityAgent

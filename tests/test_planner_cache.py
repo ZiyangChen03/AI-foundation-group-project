@@ -8,7 +8,8 @@ import pygame
 import pytest
 
 from battleship import MINI, planning
-from battleship.watch import WatchApp
+from battleship.analysis import Study
+from battleship.agents import BeliefAgent
 
 
 @pytest.fixture(autouse=True)
@@ -43,10 +44,22 @@ def test_an_unusable_cache_file_is_ignored(tmp_path):
     assert (0, 0) not in planning.planner(MINI)._optimal
 
 
-def test_watching_optimal_saves_the_solve_and_the_next_launch_reads_it():
-    first = WatchApp(MINI, "optimal", seed=17, step_mode=True)
-    assert planning._cache_path(MINI).exists()
-    target = first.target
-    pygame.quit()
-    second = WatchApp(MINI, "optimal", seed=17, step_mode=True)
-    assert second.solved and second.target == target
+def test_the_lab_saves_the_solve_and_the_next_launch_reads_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(planning, "CACHE_DIR", tmp_path)
+    plan = planning.planner(MINI)
+    plan.optimal_value(plan.everything, 0)                 # solved (in memory) already
+    saved = (dict(plan._optimal), dict(plan._greedy))
+    try:
+        first = Study(MINI, BeliefAgent(planner="optimal"), seed=17)
+        target = first.target
+        first.saved_size = 0                               # as if this session solved it
+        first.finish()
+        assert planning._cache_path(MINI).exists()
+        plan._optimal.clear()
+        plan._greedy.clear()
+        second = Study(MINI, BeliefAgent(planner="optimal"), seed=17)   # reads the file
+        assert second.saved_size == len(saved[0]) + len(saved[1])
+        assert second.target == target
+    finally:
+        plan._optimal.update(saved[0])
+        plan._greedy.update(saved[1])

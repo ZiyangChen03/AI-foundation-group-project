@@ -211,7 +211,7 @@ class NetworkView:
         tr = self.trace
         y = self.TOP + width + 14
         t.text(screen, "V (whole board)", (x, y), t.TEXT, t.LABEL, True, width=width)
-        t.text(screen, f"{tr.value:.2f}", (x, y + 20), t.ACCENT, t.TITLE, True)
+        t.text(screen, f"{tr.value:.2f}", (x, y + 20), t.ACCENT, t.BODY + 3, True)
         t.text(screen, f"pool -> 64 -> 1", (x, y + 46), t.FAINT, t.CAPTION - 2, width=width)
         t.text(screen, f"heads: {tr.head_weights:,} weights", (x, y + 62), t.FAINT,
                t.CAPTION - 2, width=width)
