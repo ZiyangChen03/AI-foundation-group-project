@@ -115,6 +115,7 @@ class WatersScene(Scene):
 class PlayerSelectScene(Scene):
     MODE, LABEL = "MUSTER", "SELECT PLAYERS"
     GRID_X, GRID_Y = 270, 120
+    GRID_BOTTOM = 655                    # the key hints sit below
     CARD_W, CARD_H, CARD_GAP, ROW_GAP, LABEL_H = 78, 86, 8, 10, 18
     PANEL_W = 214
 
@@ -124,16 +125,25 @@ class PlayerSelectScene(Scene):
         self.board = session.board
         everyone = [f for f in roster.players(self.board) if not f.human]
         self.rows = [[f for f in everyone if f.family == fam] for fam, _ in FAMILIES]
-        self.cards = []                                 # (player, rect, row index)
+        self.cards = []                                 # (player, rect, family row), reading order
+        # A family with more players than fit before the right panel goes on to a second
+        # line, and the cards get a little shorter if every line would not fit otherwise.
+        right = w.W - 30 - self.PANEL_W - 12
+        per_line = (right - self.GRID_X + self.CARD_GAP) // (self.CARD_W + self.CARD_GAP)
+        lines = [(r, row[k:k + per_line]) for r, row in enumerate(self.rows)
+                 for k in range(0, len(row), per_line)]
+        families = sum(1 for row in self.rows if row)
+        room = (self.GRID_BOTTOM - self.GRID_Y - families * self.LABEL_H
+                - (len(lines) - 1) * self.ROW_GAP)
+        card_h = min(self.CARD_H, room // max(1, len(lines)))
         y = self.GRID_Y
-        for r, row in enumerate(self.rows):
-            if not row:
-                continue
-            y += self.LABEL_H
-            for c, f in enumerate(row):
+        for n, (r, line) in enumerate(lines):
+            if n == 0 or lines[n - 1][0] != r:          # the family's name above its first line
+                y += self.LABEL_H
+            for c, f in enumerate(line):
                 x = self.GRID_X + c * (self.CARD_W + self.CARD_GAP)
-                self.cards.append((f, pygame.Rect(x, y, self.CARD_W, self.CARD_H), r))
-            y += self.CARD_H + self.ROW_GAP
+                self.cards.append((f, pygame.Rect(x, y, self.CARD_W, card_h), r))
+            y += card_h + self.ROW_GAP
         mode = session.mode
         self.seats = [1] if mode == VERSUS else [0] if mode == LAB else [0, 1]
         self.locked: dict[int, roster.Player] = {}
@@ -213,22 +223,14 @@ class PlayerSelectScene(Scene):
 
     def move(self, seat: int, move: str) -> None:
         i = self.cursor[seat]
-        _f, rect, row = self.cards[i]
-        col = (rect.x - self.GRID_X) // (self.CARD_W + self.CARD_GAP)
-        rows = sorted({r for *_x, r in self.cards})
-        if move in ("left", "right"):
-            same = [j for j, c in enumerate(self.cards) if c[2] == row]
-            pos = same.index(i) + (-1 if move == "left" else 1)
-            if 0 <= pos < len(same):
-                i = same[pos]
-            else:                                   # wrap to the next or previous row
-                k = rows.index(row) + (1 if move == "right" else -1)
-                k %= len(rows)
-                other = [j for j, c in enumerate(self.cards) if c[2] == rows[k]]
-                i = other[0] if move == "right" else other[-1]
-        else:
-            k = (rows.index(row) + (1 if move == "down" else -1)) % len(rows)
-            other = [j for j, c in enumerate(self.cards) if c[2] == rows[k]]
+        if move in ("left", "right"):               # reading order, on to the next line
+            i = (i + (1 if move == "right" else -1)) % len(self.cards)
+        else:                                       # the line above or below, same column
+            rect = self.cards[i][1]
+            col = (rect.x - self.GRID_X) // (self.CARD_W + self.CARD_GAP)
+            lines = sorted({c[1].y for c in self.cards})
+            k = (lines.index(rect.y) + (1 if move == "down" else -1)) % len(lines)
+            other = [j for j, c in enumerate(self.cards) if c[1].y == lines[k]]
             i = other[min(col, len(other) - 1)]
         if i != self.cursor[seat]:
             self.cursor[seat] = i
@@ -335,7 +337,8 @@ class PlayerSelectScene(Scene):
         size = 50
         badge = emblem(f.mark, f.family, size, f.letter, dim=not f.available)
         surf.blit(badge, badge.get_rect(midtop=(rect.centerx, rect.y + 8)))
-        name = f.name if len(f.name) <= 9 else f.name.replace("Q-TABLE ", "Q ")
+        name = f.name if len(f.name) <= 9 else \
+            f.name.replace("Q-TABLE ", "Q ").replace("OPPONENT-", "OPP. ")   # the panel has it in full
         color = t.TEXT if f.available else t.FAINT
         t.text(surf, name, (rect.centerx, rect.bottom - 12), color, 11, True, "center",
                width=rect.w - 2)

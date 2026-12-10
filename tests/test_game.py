@@ -153,6 +153,34 @@ def test_versus_select_has_you_in_seat_one_and_locks_an_opponent(app):
     assert not select.ready and 0 in select.locked
 
 
+@pytest.mark.parametrize("mode", [LAB, AI_VS_AI])
+def test_a_crowded_family_wraps_instead_of_running_under_the_side_panel(app, monkeypatch, mode):
+    from dataclasses import replace
+
+    from battleship.game import widgets as w
+
+    real = roster.players("mini")
+    table = next(f for f in real if f.family == "table")
+    extra = tuple(replace(table, choice=replace(table.choice, key=f"{table.key}-{n}"))
+                  for n in range(7))                       # eight Q-tables: two lines
+    monkeypatch.setattr(roster, "players", lambda board: real + extra)
+    select = PlayerSelectScene(app, Session(mode=mode, board="mini"))
+    rects = [rect for _f, rect, _row in select.cards]
+    panel = w.W - 30 - select.PANEL_W
+    assert all(r.right < panel and r.bottom <= select.GRID_BOTTOM for r in rects)
+    assert not any(a.colliderect(b) for i, a in enumerate(rects) for b in rects[i + 1:])
+    seen = set()
+    for _ in rects:                                        # right walks every card in turn
+        select.move(0, "right")
+        seen.add(select.cursor[0])
+    assert seen == set(range(len(rects)))
+    lines = set()
+    for _ in range(12):                                    # down visits every line, then wraps
+        select.move(0, "down")
+        lines.add(select.cards[select.cursor[0]][1].y)
+    assert lines == {r.y for r in rects}
+
+
 def test_locked_players_and_a_duplicate_pick_are_refused(app):
     select = open_select(app, AI_VS_AI, "classic")
     move_to(select, 0, "rollout")                       # 4 x 4 only
