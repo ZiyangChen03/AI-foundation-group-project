@@ -45,6 +45,16 @@ def test_models_without_a_saved_file_are_offered_greyed_out(tmp_path, monkeypatc
     assert "q:opponent" not in found          # nothing to train it into: only the saved one
 
 
+def test_your_own_belief_q_shows_the_score_of_the_seed_it_loads(tmp_path, monkeypatch):
+    import shutil
+    shutil.copy(models.ROOT / "results" / "belief_q" / "curve.csv", tmp_path)   # seeds 0, 1, 2
+    shutil.copy(models.Q_MODELS_DIR / "belief_q" / "seed_0.json.gz", tmp_path)
+    monkeypatch.setattr(models, "BELIEF_Q_DIR", tmp_path)
+    found = {c.key: c for c in models.choices(MINI)}
+    assert found["q:belief"].shots == pytest.approx(8.9318)          # seed 0's row, not seed 2's
+    assert models._last(tmp_path / "curve.csv", "exact_shots") == pytest.approx(8.9545)
+
+
 def test_the_q_tables_kept_in_git_play_with_no_training_of_your_own(tmp_path, monkeypatch):
     monkeypatch.setattr(models, "BELIEF_Q_DIR", tmp_path)     # a fresh clone: no results/belief_q
     monkeypatch.setattr(models, "Q_TABLE_DIR", tmp_path)      # ... and no q_learning/artifacts

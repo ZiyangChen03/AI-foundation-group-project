@@ -187,7 +187,8 @@ def _q_tables(config: GameConfig) -> list[Choice]:
                               _load_belief_q(path),
                               about="Q-learning on the set of layouts that still fit, instead "
                                     "of the raw board.",
-                              shots=_last(folder / "curve.csv", "exact_shots"),
+                              shots=_last(folder / "curve.csv", "exact_shots",
+                                          int(path.name.split("_")[1].split(".")[0])),
                               shots_note="exact"))
         else:
             out.append(Choice("q:belief", "Belief-state Q-table", g, "", None,
@@ -227,11 +228,14 @@ def _budget(folder: Path):
         return float("inf")
 
 
-def _last(path: Path, column: str) -> float | None:
-    """The value in the last row of a training curve, or None if there is none."""
+def _last(path: Path, column: str, seed: int | None = None) -> float | None:
+    """The value in the last row of a training curve (of one ``seed``, for a curve that
+    holds several), or None if there is none."""
     try:
         with path.open(newline="", encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
+        if seed is not None and rows and "seed" in rows[0]:
+            rows = [r for r in rows if r["seed"] == str(seed)]
         return float(rows[-1][column]) if rows else None
     except (OSError, KeyError, ValueError):
         return None
