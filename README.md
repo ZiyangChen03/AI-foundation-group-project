@@ -85,6 +85,22 @@ Keys while watching: `Space` one shot, `A` pause / play, `Q` Q* (expected shots
 left) on each square, `I` information gain in bits, `H` show the hidden ships,
 `N` new game, `M` start menu, `Esc` quit.
 
+For a DQN, `Q` shows the network's own live estimate on every square, on 4×4 and
+10×10: −Q(s, a), the shots it expects to still need if it fires there. Pick a DQN
+in the start menu (`uv run --extra dqn battleship_4x4.py`), or load any checkpoint,
+including the 2×2 window models:
+
+```bash
+uv run --extra dqn python -m battleship.watch --model results/windows_4x4/C_s0/final.pt --show q
+uv run --extra dqn python -m battleship.watch --model results/dqn/classic_density_s0/best.pt --show q
+```
+
+`S` (DQN only) opens the inside of the network on the current board: the input
+planes, the 32 feature maps of every hidden layer, and the A and V heads, with
+Q = V + A − mean A for the next shot. Hover or click a map to read its numbers;
+`Space` keeps firing and every layer updates; `S` goes back to the board. Add
+`--network` to `--model` to start there.
+
 The optimal and rollout agents solve the 4×4 belief-state MDP on their first move
 (about 10 s). The game client saves that solved table in `.cache/planner/` (ignored
 by git) and reads it back on the next launch in under a second.

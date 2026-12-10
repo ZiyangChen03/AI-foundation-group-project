@@ -188,3 +188,112 @@ def test_info_view_is_only_for_pomdp_agents_on_the_small_board():
                  ["--agent", "infogain", "--board", "classic"]):
         with pytest.raises(SystemExit):
             main(argv)
+
+
+# --- a DQN's own Q on the Q key ---------------------------------------------------
+
+def _dqn(config, seed=0):
+    torch = pytest.importorskip("torch")
+    from battleship.dqn import DQNAgent, NetConfig, QNet
+    torch.manual_seed(seed)
+    return DQNAgent(QNet(NetConfig(8, 2)), config)
+
+
+@pytest.mark.parametrize("board", ["mini", "classic"])
+def test_q_key_shows_the_networks_own_q_on_both_boards(board):
+    from battleship import CLASSIC
+    config = MINI if board == "mini" else CLASSIC
+    agent = _dqn(config)
+    app = WatchApp(config, "dqn", seed=1, auto=False, agent=agent)
+    assert app.can_show_q() and not app.can_show_info()
+    press(app, pygame.K_q)
+    assert app.show == "q" and app.q["dqn"]
+    values = agent.q_values(app.observation)
+    for cell, shots in app.q["q"].items():
+        assert shots == pytest.approx(-float(values[cell]))       # shown as shots left
+    assert app.q["q"][app.target] == app.q["best"]                 # fires at the fewest
+    app.render()                                                   # the DQN panel draws
+    press(app, pygame.K_i)                                         # no info gain for a DQN
+    assert app.show == "q" and app.info is None
+    press(app, pygame.K_q)
+    assert app.show == "p" and app.q is None
+
+
+def test_dqn_q_view_follows_every_shot_to_the_end():
+    app = WatchApp(MINI, "dqn", seed=2, auto=False, agent=_dqn(MINI))
+    press(app, pygame.K_q)
+    while not app.game.done:
+        before = dict(app.q["q"])
+        target = app.target
+        app.step()
+        if not app.game.done:
+            assert target not in app.q["q"] and app.q["q"] != before
+    assert app.q is None and app.observation.num_shots <= MINI.num_cells
+
+
+def test_model_option_watches_a_saved_checkpoint(tmp_path, monkeypatch):
+    pytest.importorskip("torch")
+    from battleship.dqn import NetConfig, QNet
+    from battleship.dqn import model as qmodel
+    path = tmp_path / "c.pt"
+    qmodel.save(path, QNet(NetConfig(8, 4, kernel=2)), MINI)
+    seen = {}
+    monkeypatch.setattr(WatchApp, "run", lambda self, delay=0: seen.update(app=self))
+    main(["--model", str(path), "--show", "q"])
+    app = seen["app"]
+    assert app.is_dqn() and app.show == "q" and app.step_mode
+    assert "2x2" in app.agent_name
+    with pytest.raises(SystemExit):
+        main(["--model", str(path), "--show", "i"])
+
+
+# --- the S key: inside the network -------------------------------------------------
+
+@pytest.mark.parametrize("net_options", [dict(), dict(kernel=2), dict(blocks=True, layers=3),
+                                         dict(use_density=True, residual=1.0)])
+def test_network_trace_rebuilds_q_from_every_layer(net_options):
+    torch = pytest.importorskip("torch")
+    from battleship.dqn import DQNAgent, NetConfig, QNet
+    from battleship.dqn.netview import trace
+    torch.manual_seed(0)
+    options = {"channels": 8, "layers": 4, **net_options}
+    agent = DQNAgent(QNet(NetConfig(**options)), MINI)
+    app = WatchApp(MINI, "dqn", seed=4, auto=False, agent=agent)
+    app.step(); app.step()
+    tr = trace(agent.model, app.observation)
+    assert tr.stages[0].title == "Input" and tr.stages[-1].title == "A"
+    assert tr.stages[0].maps.shape[0] == agent.model.net.in_planes
+    hidden = tr.stages[1:-1]
+    assert all(s.maps.shape[0] == 8 and (s.maps >= 0).all() for s in hidden)   # after ReLU
+    assert torch.equal(tr.q.flatten(), agent.q_values(app.observation))      # same as the agent
+    legal = torch.isfinite(tr.q)
+    expected = tr.value + tr.advantage - tr.a_mean
+    if tr.residual == 0:
+        assert torch.allclose(tr.q[legal], expected[legal], atol=1e-5)          # Q = V + A - mean A
+
+
+def test_s_key_opens_the_network_and_follows_every_shot():
+    agent = _dqn(MINI)
+    app = WatchApp(MINI, "dqn", seed=6, auto=False, step_mode=True, agent=agent)
+    press(app, pygame.K_s)
+    assert app.network and app.net_view is not None
+    first = app.net_view.trace.stages[0].maps.clone()
+    rect, stage, channel = app.net_view.tiles[12]
+    app.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=rect.center))
+    assert app.net_pick == (stage, channel)
+    assert app.observation.num_shots == 0          # a click picks a map; it does not fire
+    app.render()
+    press(app, pygame.K_SPACE)
+    assert app.observation.num_shots == 1
+    assert not app.net_view.trace.stages[0].maps.equal(first)   # the input planes changed
+    while not app.game.done:
+        press(app, pygame.K_SPACE)
+    assert app.net_view is not None                 # still drawable after the last shot
+    press(app, pygame.K_s)
+    assert not app.network and app.net_view is None
+
+
+def test_s_key_does_nothing_for_agents_without_a_network():
+    app = WatchApp(MINI, "belief", seed=0, auto=False)
+    press(app, pygame.K_s)
+    assert not app.network and app.net_view is None
