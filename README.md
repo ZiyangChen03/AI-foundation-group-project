@@ -34,6 +34,9 @@ This project uses [uv](https://docs.astral.sh/uv/) so everyone shares the same e
    its average shots and rank on that board, all taken from the project's results.
    Learned agents load their saved model while the VS screen plays; one that has not
    been trained, or cannot play on this board, is shown locked with the reason.
+   Two trained 4×4 Q-tables come with the repo in `results/q_models/`, so they play
+   without any training: belief-state Q and opponent belief Q (trained against a
+   player who hides ships near the edges).
    Esc pauses any game. F11, Alt+Enter or the window's maximize button switches to
    fullscreen, and the picture stays sharp at any window size. THEME (on the main menu
    and in the pause menu) switches between three looks, each with its own frame, fonts

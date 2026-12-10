@@ -1,0 +1,8 @@
+Belief-state Q-learning, 4x4, 1,000,000 episodes per seed, alpha=1/visits, initial=-20.0, epsilon 1.0 -> 0.0 (linear)
+
+seed 0: 8.932 shots, 320,269 states, 56 s
+mean over seeds: 8.932 shots
+
+POMDP optimal: 8.746
+POMDP greedy: 8.913
+Hunt-target + parity: 9.697

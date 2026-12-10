@@ -7,7 +7,12 @@ so a model is offered only once it has been trained:
     DQN, 2x2      results/windows_4x4/, results/windows_10x10/   see WINDOWS below
     Q-learning    battleship/q_learning/artifacts/rerun_*/  python -m battleship.q_learning train
     belief Q      results/belief_q/seed_<n>.json.gz         scripts/train_belief_q.py
+    opponent Q    (only the saved model below)              python -m battleship.opponent_belief_q.train
     10 x 10 Q     results/q_10x10/*.json.gz                 scripts/train_q_10x10.py
+
+Two trained 4 x 4 Q-tables are kept in git, in results/q_models/, so everyone can
+play them without training: belief Q (used when results/belief_q has none of your
+own) and opponent belief Q. See results/q_models/README.md for where they come from.
 
 ``choices(config)`` lists them for one board. A choice that cannot play there
 says why in ``problem``; the menu shows it greyed out instead of hiding it.
@@ -33,6 +38,11 @@ WINDOWS_DIR = ROOT / "results"                     # windows_4x4/ and windows_10
 Q_TABLE_DIR = ROOT / "battleship" / "q_learning" / "artifacts"
 BELIEF_Q_DIR = ROOT / "results" / "belief_q"
 Q_10X10_DIR = ROOT / "results" / "q_10x10"
+Q_MODELS_DIR = ROOT / "results" / "q_models"      # trained tables kept in git
+
+# Opponent belief Q against layouts placed uniformly at random, exact over all 264
+# (results/q_models/README.md); its own training curve measures the edge opponent.
+OPPONENT_Q_UNIFORM = 9.523
 
 
 @dataclass(frozen=True)
@@ -166,18 +176,27 @@ def _q_tables(config: GameConfig) -> list[Choice]:
             out.append(Choice("q:board", "Q-table", g, "", None,
                               "not trained yet: python -m battleship.q_learning train",
                               about="Learned by trial and error from the raw board."))
-        seeds = sorted(BELIEF_Q_DIR.glob("seed_*.json.gz"))
-        if seeds:
-            out.append(Choice("q:belief", "Belief-state Q-table", g, _size(seeds[0]),
-                              _load_belief_q(seeds[0]),
+        seeds = sorted(BELIEF_Q_DIR.glob("seed_*.json.gz"))      # your own training first
+        folder = BELIEF_Q_DIR if seeds else Q_MODELS_DIR / "belief_q"
+        path = seeds[0] if seeds else folder / "seed_0.json.gz"
+        if path.exists():
+            out.append(Choice("q:belief", "Belief-state Q-table", g, _size(path),
+                              _load_belief_q(path),
                               about="Q-learning on the set of layouts that still fit, instead "
                                     "of the raw board.",
-                              shots=_last(BELIEF_Q_DIR / "curve.csv", "exact_shots"),
+                              shots=_last(folder / "curve.csv", "exact_shots"),
                               shots_note="exact"))
         else:
             out.append(Choice("q:belief", "Belief-state Q-table", g, "", None,
                               "not trained yet: uv run scripts/train_belief_q.py --seeds 0",
                               about="Q-learning on the set of layouts that still fit."))
+        path = Q_MODELS_DIR / "opponent_belief_q" / "seed_0.json.gz"
+        if path.exists() and _module("battleship.opponent_belief_q"):
+            out.append(Choice("q:opponent", "Opponent belief Q-table", g, _size(path),
+                              _load_opponent_q(path),
+                              about="Belief Q trained against one player who hides ships "
+                                    "near the edges.",
+                              shots=OPPONENT_Q_UNIFORM, shots_note="exact, random placements"))
     elif _module("battleship.agents.q_10x10"):
         for key, name, file, cls in (("q:local", "Local Q-table", "local.json.gz", "LocalQAgent"),
                                      ("q:belief-10x10", "Belief Q-table (particles)",
@@ -238,6 +257,15 @@ def _load_belief_q(path: Path):
     return make
 
 
+def _load_opponent_q(path: Path):
+    def make():
+        from .opponent_belief_q import OpponentBeliefQAgent
+        agent = OpponentBeliefQAgent.load(str(path))
+        agent.training = False                # greedy, no updates
+        return agent
+    return make
+
+
 def _load_q_10x10(cls_name: str, path: Path):
     def make():
         from .agents import q_10x10
@@ -261,8 +289,8 @@ def _dqn(config: GameConfig) -> list[Choice]:
     out = []
     for folder in sorted(DQN_DIR.glob(f"{board}_*_s*"), key=_dqn_order):
         match = re.fullmatch(rf"{board}_(.+)_s(\d+)", folder.name)
-        if not match:
-            continue
+        if not match or match.group(2) != "0":       # seed 0 is the model the reports use;
+            continue                                  # other seeds only measure the spread
         rest = match.group(1)
         variant = max((v for v in VARIANTS if rest == v or rest.startswith(v + "_")),
                       key=len, default=None)

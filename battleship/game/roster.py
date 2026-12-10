@@ -27,6 +27,7 @@ LOOKS = {
     "infogain": ("INFO GAIN", "sonar", "planner", ""),
     "rollout": ("ROLLOUT", "tree", "planner", ""),
     "q:belief": ("BELIEF-Q", "grid-belief", "table", ""),
+    "q:opponent": ("OPPONENT-Q", "grid-belief", "table", "O"),
 }
 KIND = {"you": "Human", "rules": "Rules", "planner": "Planner", "table": "Q-table",
         "network": "Neural net"}

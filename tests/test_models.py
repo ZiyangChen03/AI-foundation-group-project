@@ -36,18 +36,37 @@ def test_every_available_player_plays_a_legal_game(config):
 
 
 def test_models_without_a_saved_file_are_offered_greyed_out(tmp_path, monkeypatch):
-    for name in ("DQN_DIR", "WINDOWS_DIR", "Q_TABLE_DIR", "BELIEF_Q_DIR", "Q_10X10_DIR"):
+    for name in ("DQN_DIR", "WINDOWS_DIR", "Q_TABLE_DIR", "BELIEF_Q_DIR", "Q_10X10_DIR",
+                 "Q_MODELS_DIR"):
         monkeypatch.setattr(models, name, tmp_path / name)
     found = {c.key: c for c in models.choices(MINI)}
     for key in ("dqn", "q:board", "q:belief"):
         assert not found[key].available and "train" in found[key].problem
+    assert "q:opponent" not in found          # nothing to train it into: only the saved one
+
+
+def test_the_q_tables_kept_in_git_play_with_no_training_of_your_own(tmp_path, monkeypatch):
+    monkeypatch.setattr(models, "BELIEF_Q_DIR", tmp_path)     # a fresh clone: no results/belief_q
+    found = {c.key: c for c in models.choices(MINI)}
+    assert found["q:belief"].available and found["q:belief"].shots == pytest.approx(8.9318)
+    assert found["q:opponent"].available
+    assert "q:opponent" not in {c.key for c in models.choices(CLASSIC)}       # 4 x 4 only
+
+
+def test_opponent_q_shows_its_exact_score_on_random_placements():
+    from battleship.belief import Belief
+
+    agent = models.find(MINI, "q:opponent").make()
+    layouts = len(Belief.prior(MINI))
+    assert agent.exact_value([1 / layouts] * layouts) == pytest.approx(models.OPPONENT_Q_UNIFORM,
+                                                                       abs=5e-4)
 
 
 def test_dqn_runs_are_named_and_use_the_reported_checkpoint(tmp_path, monkeypatch):
     monkeypatch.setattr(models, "DQN_DIR", tmp_path)
     monkeypatch.setattr(models, "WINDOWS_DIR", tmp_path / "none")
     for run in ("classic_board_s0", "classic_residual_s0", "classic_density-parity_s0",
-                "mini_board_lr1e-4_s0", "mini_board_s0"):
+                "mini_board_lr1e-4_s0", "mini_board_s0", "mini_board_s1", "mini_board_s2"):
         (tmp_path / run).mkdir()
         for name in ("best.pt", "final.pt"):
             (tmp_path / run / name).write_bytes(b"")
@@ -56,7 +75,7 @@ def test_dqn_runs_are_named_and_use_the_reported_checkpoint(tmp_path, monkeypatc
                              "dqn:classic_density-parity_s0"]          # A, C, D
     assert classic["dqn:classic_density-parity_s0"].name == "DQN-D: density + parity"
     mini = [c for c in models.choices(MINI) if c.key.startswith("dqn:")]
-    assert [c.name for c in mini] == ["DQN-A: board only", "DQN-A: board only (lr 1e-4)"]
+    assert [c.name for c in mini] == ["DQN-A: board only", "DQN-A: board only (lr 1e-4)"]   # seed 0 only
     assert models._reported_checkpoint("classic", "residual") == "final.pt"
     assert models._reported_checkpoint("classic", "density") == "best.pt"
     assert models._reported_checkpoint("mini", "board") == "final.pt"
