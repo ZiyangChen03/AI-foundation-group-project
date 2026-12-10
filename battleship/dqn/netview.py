@@ -27,6 +27,7 @@ import torch.nn.functional as F
 from torch import nn
 
 from .. import theme as t
+from ..game import gfx
 from ..config import label
 from . import model as qmodel
 from .vec_env import MAX_LENGTH, board_codes, remaining_counts
@@ -200,9 +201,9 @@ class NetworkView:
                 t.text(screen, words, (x, self.TOP - 32 + 14 * k), t.FAINT, t.CAPTION - 1,
                        width=width)
         for (rect, s, c), surface in zip(self.tiles, self._surfaces):
-            screen.blit(pygame.transform.scale(surface, rect.size), rect)
+            _blit_tile(screen, surface, rect)
             if (s, c) == shown:
-                pygame.draw.rect(screen, t.ACCENT, rect.inflate(4, 4), width=2)
+                gfx.draw.rect(screen, t.ACCENT, rect.inflate(4, 4), width=2)
         self._draw_value(screen)
         self._draw_detail(screen, *shown)
 
@@ -232,13 +233,13 @@ class NetworkView:
                 rect = pygame.Rect(x0 + c * cell, y0 + r * cell, cell - 1, cell - 1)
                 value = float(m[r, c])
                 colour = _colour(value, low, high)
-                pygame.draw.rect(screen, colour, rect)
+                gfx.draw.rect(screen, colour, rect)
                 ink = "#0b2233" if colour.r > 150 else t.TEXT
                 t.text(screen, f"{value:.{digits}f}", rect.center, ink, size, False, "center")
         on_board = rows == self.config.size
         if on_board and self.target is not None and stage > 0:
             r, c = divmod(self.target, self.config.size)
-            pygame.draw.rect(screen, t.ACCENT, pygame.Rect(x0 + c * cell - 1, y0 + r * cell - 1,
+            gfx.draw.rect(screen, t.ACCENT, pygame.Rect(x0 + c * cell - 1, y0 + r * cell - 1,
                                                            cell + 1, cell + 1), width=2)
         self._draw_notes(screen, st, stage, channel, x0 + box + 24, y0)
 
@@ -280,7 +281,7 @@ class NetworkView:
         """Q, V, A and mean A in words, with the numbers of the next shot."""
         tr = self.trace
         untried = int(torch.isfinite(tr.q).sum())
-        pygame.draw.line(screen, t.BORDER, (x - 10, y), (x - 10, y + self.DETAIL_SIZE))
+        gfx.draw.line(screen, t.BORDER, (x - 10, y), (x - 10, y + self.DETAIL_SIZE))
         t.text(screen, "What the numbers mean", (x, y), t.TEXT, t.LABEL, True, width=width)
         if self.target is None:
             entries = [("Q", "minus the shots still needed if the agent fires at a square now. "
@@ -309,6 +310,15 @@ class NetworkView:
                 t.text(screen, part, (x + indent, row), t.MUTED, t.CAPTION)
                 row += line
             row += 4
+
+
+def _blit_tile(screen, small: pygame.Surface, rect: pygame.Rect) -> None:
+    """One feature map, one hard-edged block per square. The game canvas may be a
+    ``gfx.Surface`` drawn at the screen's own resolution, so the map is enlarged to
+    screen pixels here; a plain blit would smooth it into a blur."""
+    s = gfx.scale_of(screen)
+    big = pygame.transform.scale(small, (max(1, gfx.px(rect.w, s)), max(1, gfx.px(rect.h, s))))
+    screen.blit(gfx.wrap(big, s), rect.topleft)
 
 
 def _wrap(words: str, font: pygame.font.Font, width: int) -> list[str]:

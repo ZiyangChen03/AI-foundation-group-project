@@ -8,6 +8,7 @@ import pygame
 import pytest
 
 from battleship import MINI
+from battleship import theme as t
 from battleship.agents import BeliefAgent
 from battleship.analysis import Study
 from battleship.game import roster
@@ -104,3 +105,21 @@ def test_s_does_nothing_for_agents_without_a_network():
     app.frame([key(pygame.K_s)], .05)
     until(app, lambda: app.fade is None)
     assert app.top is lab
+
+
+def test_the_network_draws_on_a_high_resolution_canvas():
+    """On a 1.5x screen the game draws on a gfx.Surface, not a pygame.Surface."""
+    from battleship.game import gfx
+    from battleship.game.network import NetworkScene
+    app, lab = _lab(_dqn(kernel=2))
+    scene = NetworkScene(app, lab)
+    gfx.use(1.5)
+    try:
+        canvas = gfx.wrap(pygame.Surface((1440, 1080)), 1.5)
+        scene.hover = scene.view.tiles[12][1:]
+        scene.draw(canvas)
+        rect = scene.view.tiles[12][0]                             # hovered: ringed in accent
+        ring = canvas.raw.get_at((gfx.px(rect.x - 2, 1.5), gfx.px(rect.centery, 1.5)))
+        assert ring[:3] == pygame.Color(t.ACCENT)[:3]
+    finally:
+        gfx.use(1.0)
