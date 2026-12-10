@@ -170,15 +170,5 @@ def hook(prefix: str, name: str):
 # --- small helpers the looks share -----------------------------------------------------------
 
 
-def lerp_color(a, b, k: float):
-    a, b = pygame.Color(a), pygame.Color(b)
-    return (round(a.r + (b.r - a.r) * k), round(a.g + (b.g - a.g) * k), round(a.b + (b.b - a.b) * k))
-
-
-def ease(x: float) -> float:
-    x = max(0.0, min(1.0, x))
-    return 1 - (1 - x) ** 3
-
-
 def pulse(now: float, speed: float = 2.0) -> float:
     return .5 + .5 * math.sin(now * speed)

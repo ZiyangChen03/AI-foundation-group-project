@@ -72,19 +72,12 @@ SCORCHED = "#4b5257"
 HEAT = (228, 242, 250)       # foam wash for probabilities and Q*: brighter = better
 INFO = (196, 178, 255)       # lavender wash for information gain
 
-# older names the game screens import
-PANEL = SURFACE
-CELL = SEA
-
 # --- type ------------------------------------------------------------------------
 FAMILY = "bahnschrift,segoeuisemibold,segoeui,helveticaneue,arial"
-HERO = 56                    # the game title on the title screen only
-DISPLAY, TITLE, BODY, LABEL, CAPTION = 30, 19, 16, 14, 12
+BODY, LABEL, CAPTION = 16, 14, 12
 
-# --- spacing and shape -------------------------------------------------------------
-S1, S2, S3, S4, S5, S6 = 4, 8, 12, 16, 24, 32
+# --- shape -------------------------------------------------------------------------
 RADIUS_SM, RADIUS = 3, 5     # nearly square: instruments, not app cards
-MARGIN = 40
 
 DEFAULTS = {k: v for k, v in dict(globals()).items() if k.isupper()}
 PICKER = None                # the look's font chooser: (size, bold, role) -> gfx.Font

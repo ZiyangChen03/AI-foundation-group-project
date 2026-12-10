@@ -27,7 +27,6 @@ class PlacementScene(Scene):
         self.placed: list[frozenset | None] = [None] * len(self.fleet)
         self.vertical = False
         self.anchor = (n // 2) * n + max(0, n // 2 - self.fleet[0] // 2)
-        self.mouse_on_board = False
         self.particles = fx.Particles(3)
         self.rng = random.Random(session.seed * 31 + 7)
         if session.layout is not None:                 # a rematch keeps the last fleet
@@ -148,7 +147,6 @@ class PlacementScene(Scene):
         n = self.config.size
         if event.type == pygame.MOUSEMOTION:
             cell = self.art.cell_at(event.pos)
-            self.mouse_on_board = cell is not None
             if cell is not None:
                 self.anchor = cell
             self.focus_button = next((k for k, r in self.buttons.items()

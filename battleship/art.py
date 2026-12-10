@@ -345,31 +345,6 @@ class BoardArt:
         self.draw_target(screen, target)
 
 
-_BAND_WAVES = [(random.Random(i).uniform(0, 1), random.Random(i * 31).uniform(0.15, 0.9),
-                random.Random(i * 7).uniform(14, 30), random.Random(i * 3).uniform(6, 14))
-               for i in range(46)]
-
-
-def sea_band(screen, rect, now: int) -> None:
-    """A strip of sea with a ship crossing it slowly (the menu header)."""
-    gfx.draw.rect(screen, t.SEA, rect)
-    layer = gfx.scratch(rect.size)
-    for fx, fy, w, speed in _BAND_WAVES:
-        x = (fx * rect.w + now / 1000 * speed) % (rect.w + w) - w
-        y = fy * rect.h + math.sin(now / 800 + fx * 9) * 1.5
-        gfx.draw.arc(layer, _rgba(t.FOAM, 40), (x, y, w, w * 0.4), 0.35, math.pi - 0.35, 1)
-    ship = ship_surface(5, 30)
-    span = rect.w + ship.get_width()
-    x = (now / 1000 * 18) % span - ship.get_width()          # about a minute per crossing
-    y = rect.bottom - ship.get_height() - 8
-    for k in range(1, 5):                                    # wake: fading foam behind the stern
-        gfx.draw.arc(layer, _rgba(t.FOAM, 70 - 14 * k),
-                        (x - 14 * k, y + 15 - 3 * k, 14, 6 * k), math.pi / 2, 3 * math.pi / 2, 1)
-    screen.blit(layer, rect.topleft)
-    screen.blit(ship, (rect.x + x, rect.y + y))
-    gfx.draw.line(screen, t.SEA_DARK, (rect.x, rect.bottom - 1), (rect.right, rect.bottom - 1), 2)
-
-
 _SCENE_WAVES = [(random.Random(i).uniform(0, 1), random.Random(i * 31).uniform(0, 1),
                  random.Random(i * 7).uniform(16, 34), random.Random(i * 3).uniform(5, 12))
                 for i in range(160)]

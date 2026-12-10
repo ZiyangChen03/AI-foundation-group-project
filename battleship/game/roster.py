@@ -30,8 +30,6 @@ LOOKS = {
 }
 KIND = {"you": "Human", "rules": "Rules", "planner": "Planner", "table": "Q-table",
         "network": "Neural net"}
-SPEED = {"you": "", "rules": "Instant", "planner": "Thinks", "table": "Instant",
-         "network": "Instant"}
 
 
 @dataclass(frozen=True)

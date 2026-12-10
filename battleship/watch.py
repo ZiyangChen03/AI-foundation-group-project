@@ -41,7 +41,6 @@ AGENTS = {
     "hunt": lambda: HuntTargetAgent(parity=True),
     "random": RandomAgent,
 }
-POMDP = ("belief", "rollout", "optimal", "infogain")
 
 
 def parse(argv=None):
