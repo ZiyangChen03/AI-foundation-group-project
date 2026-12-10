@@ -76,7 +76,6 @@ def impact_fx(particles, popups, shake, sound, center, result, sunk_length, pitc
 
 
 class BattleScene(Scene):
-    music = "battle"
     MODE = "BATTLE STATIONS"
     GRID, TOP = 368, 212
     LEFTS = (56, 536)
@@ -432,7 +431,6 @@ class BattleScene(Scene):
 
 
 class SoloScene(Scene):
-    music = "battle"
     MODE, LABEL = "HUNTING", "SOLO HUNT  //  FIND THE FLEET"
     """Find a hidden fleet in as few shots as you can, against the AIs' averages."""
     GRID = 456

@@ -97,7 +97,7 @@ class PauseScene(Scene):
 
 class SettingsScene(Scene):
     MODE, LABEL = "SETTINGS", "SYSTEM SETTINGS"
-    ROWS = ["SOUND", "MUSIC", "AI SPEED", "DISPLAY", "BACK"]
+    ROWS = ["SOUND", "AI SPEED", "DISPLAY", "BACK"]
 
     def __init__(self, app):
         super().__init__(app)
@@ -107,8 +107,6 @@ class SettingsScene(Scene):
         s = self.app.settings
         if row == "SOUND":
             return "ON" if s.sound else "OFF"
-        if row == "MUSIC":
-            return "ON" if s.music and s.sound else "OFF"
         if row == "AI SPEED":
             return s.speed.upper()
         if row == "DISPLAY":
@@ -120,9 +118,6 @@ class SettingsScene(Scene):
         self.app.keep.pop("speed" if row == "AI SPEED" else "sound", None)   # chosen now: saved
         if row == "SOUND":
             s.sound = not s.sound
-        elif row == "MUSIC":
-            s.music = not (s.music and s.sound)
-            s.sound = s.sound or s.music                 # music on needs sound on
         elif row == "AI SPEED":
             speeds = ["slow", "normal", "fast"]
             s.speed = speeds[(speeds.index(s.speed) + step) % 3]

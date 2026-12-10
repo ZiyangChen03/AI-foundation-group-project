@@ -104,10 +104,9 @@ def test_settings_change_and_go_back(app):
     run(app, 0, [key(pygame.K_RETURN)])
     assert isinstance(app.top, SettingsScene)
     run(app, 0, [key(pygame.K_RETURN)])                 # sound off -> on
-    assert app.settings.sound is True
-    run(app, 0, [key(pygame.K_DOWN)])
-    run(app, 0, [key(pygame.K_RETURN)])                 # music off
-    assert app.settings.music is False and app.settings.sound is True
+    assert app.settings.sound is True and app.sound.enabled
+    run(app, 0, [key(pygame.K_RETURN)])                 # sound on -> off
+    assert app.settings.sound is False and not app.sound.enabled
     run(app, 0, [key(pygame.K_DOWN)])
     run(app, 0, [key(pygame.K_LEFT)])                   # fast -> normal
     assert app.settings.speed == "normal"
@@ -117,8 +116,10 @@ def test_settings_change_and_go_back(app):
 
 def test_settings_file_round_trip_and_bad_files_are_ignored(tmp_path):
     path = tmp_path / "settings.json"
-    Settings(sound=False, music=False, speed="slow", board="classic").save(path)
-    assert Settings.load(path) == Settings(sound=False, music=False, speed="slow", board="classic")
+    Settings(sound=False, speed="slow", board="classic").save(path)
+    assert Settings.load(path) == Settings(sound=False, speed="slow", board="classic")
+    path.write_text('{"sound": false, "music": true}', encoding="utf-8")   # from before music went
+    assert Settings.load(path) == Settings(sound=False)
     path.write_text("{not json", encoding="utf-8")
     assert Settings.load(path) == Settings()
     path.write_text('{"speed": "warp", "board": 3}', encoding="utf-8")
@@ -407,18 +408,12 @@ def test_cli_shortcuts_open_the_right_screen(monkeypatch):
         watch.main(["--agent", "density", "--board", "classic", "--show", "q"])
 
 
-def test_music_loops_are_seamless_and_follow_the_screen():
-    import numpy as np
+def test_sound_off_builds_and_plays_nothing_and_there_is_no_music():
     from battleship.game import sound
-    loops = sound._music()
-    assert set(loops) == {"calm", "battle"}
-    for track in loops.values():
-        assert np.max(np.abs(track)) <= .81 and abs(track[-1] - track[0]) < .02
-    assert TitleScene.music == "calm" and BattleScene.music == "battle" \
-        and SoloScene.music == "battle" and PauseScene.overlay
     quiet = sound.Sound(enabled=False)
-    quiet.music("calm")
-    assert quiet.playing is None
+    quiet.play("boom")
+    assert quiet._building is None and quiet.sounds == {}
+    assert "MUSIC" not in SettingsScene.ROWS and not hasattr(sound, "_music")
 
 
 def test_the_full_screen_maps_the_mouse_back_to_the_canvas():

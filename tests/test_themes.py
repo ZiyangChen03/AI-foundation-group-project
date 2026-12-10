@@ -151,11 +151,10 @@ def test_the_theme_is_saved_with_the_settings(tmp_path):
 
 
 @pytest.mark.parametrize("name", skins.NAMES)
-def test_every_look_has_every_sound_and_both_loops(name):
-    effects, loops = sound.bank(name)
+def test_every_look_has_every_sound(name):
+    effects = sound.bank(name)
     assert set(effects) == set(sound._recipes())
-    assert set(loops) == {"calm", "battle"}
-    for samples in list(effects.values()) + list(loops.values()):
+    for samples in effects.values():
         assert float(np.max(np.abs(np.asarray(samples)))) <= 1.0
 
 
@@ -184,7 +183,7 @@ def test_a_window_dragged_down_to_nothing_still_draws(monkeypatch):
 
 def test_switching_look_with_sound_off_builds_the_new_sounds_later():
     pygame.mixer.quit()
-    s = sound.Sound(True, True, "default")
+    s = sound.Sound(True, "default")
     s.warm()
     s._building.join(30)
     if s.failed:
@@ -194,6 +193,4 @@ def test_switching_look_with_sound_off_builds_the_new_sounds_later():
     s.enabled = True
     s.warm()
     s._building.join(30)
-    assert s.ready and s.sounds is s.banks["cyber"][0]
-    s.music("calm")                                       # the music swap happens here
-    assert s.loops is s.banks["cyber"][1]
+    assert s.ready and s.sounds is s.banks["cyber"]

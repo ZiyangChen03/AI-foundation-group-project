@@ -41,8 +41,8 @@ This project uses [uv](https://docs.astral.sh/uv/) so everyone shares the same e
    fullscreen, and the picture stays sharp at any window size. THEME (on the main menu
    and in the pause menu) switches between three looks, each with its own frame, fonts
    and sound: STANDARD (a ship's chart room), CYBER (a neon hacker terminal) and ARCADE
-   (a pixel-art cabinet). Settings (sound, music, AI speed) and the look are saved in
-   `.cache/`. The effects and the two music loops are synthesized when the game starts,
+   (a pixel-art cabinet). Settings (sound, AI speed) and the look are saved in
+   `.cache/`. The sound effects are synthesized when the game starts,
    so there are no audio files; the bundled fonts in `battleship/game/fonts/` are under
    the SIL Open Font License. `--hand` goes straight to Solo hunt, `--agent NAME`
    straight to the AI Lab, and `--mute` turns the sound off. The code is in

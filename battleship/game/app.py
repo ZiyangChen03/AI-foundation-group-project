@@ -31,7 +31,6 @@ SETTINGS_FILE = Path(__file__).resolve().parents[2] / ".cache" / "settings.json"
 @dataclass
 class Settings:
     sound: bool = True
-    music: bool = True
     speed: str = "normal"            # how fast agents fire: slow, normal, fast
     board: str = "mini"              # last board chosen, offered first next time
     theme: str = "default"           # the look: default, cyber or retro (``skins``)
@@ -48,8 +47,6 @@ class Settings:
             out = cls()
             if isinstance(data.get("sound"), bool):
                 out.sound = data["sound"]
-            if isinstance(data.get("music"), bool):
-                out.music = data["music"]
             if data.get("speed") in ("slow", "normal", "fast"):
                 out.speed = data["speed"]
             if data.get("board") in ("mini", "classic"):
@@ -112,7 +109,6 @@ class Scene:
     """One screen. ``overlay`` scenes (pause) draw on top of the one below."""
 
     overlay = False
-    music: str | None = "calm"      # the loop that plays under this screen
     MODE = "STANDBY"                # what the console around the game calls this screen
     LABEL = ""                      # a longer name, for looks with room for one
 
@@ -325,7 +321,7 @@ class GameApp:
         if sound is not None and sound != self.settings.sound:
             self.keep["sound"] = self.settings.sound
             self.settings.sound = sound
-        self.sound = Sound(self.settings.sound, self.settings.music, self.settings.theme)
+        self.sound = Sound(self.settings.sound, self.settings.theme)
         self.sound.warm()
         if persist:                                 # the real game, not a test
             Loader(_warm_networks)
@@ -413,7 +409,6 @@ class GameApp:
 
     def save_settings(self) -> None:
         self.sound.enabled = self.settings.sound
-        self.sound.music_on = self.settings.music
         self.sound.warm()
         if self.persist:
             self.settings.save(keep=self.keep)
@@ -443,8 +438,6 @@ class GameApp:
         if top is not None:
             top.t += dt
             top.update(dt)
-        below = next((s for s in reversed(self.stack) if not s.overlay), None)
-        self.sound.music(below.music if below is not None else None)
         self.draw()
 
     def draw(self) -> None:
@@ -475,5 +468,4 @@ class GameApp:
         for scene in self.stack:                    # e.g. the lab saves a solved planner
             if hasattr(scene, "finish"):
                 scene.finish()
-        self.sound.music(None)
         pygame.quit()

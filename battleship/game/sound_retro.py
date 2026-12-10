@@ -1,16 +1,14 @@
 """Sounds for the arcade look: a chip sound chip's voices.
 
 Square and pulse waves, a triangle bass and stepped noise, every note with
-a hard start and a short decay, the way 8-bit hardware played them. The
-loops are built like the standard ones (``sound._wrap_add``), so they have no
-seam.
+a hard start and a short decay, the way 8-bit hardware played them.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
-from .sound import RATE, _note, _wrap_add
+from .sound import RATE, _note
 
 
 def _t(seconds: float) -> np.ndarray:
@@ -110,57 +108,3 @@ def recipes() -> dict:
         "rotate": square(440, 880, .07, .12, .25, 20, steps=2),
         "go": _mix(square(392, 392, .12, .16, .5, 10), square(784, 784, .3, .18, .5, 6), offsets=[0, .1]),
     })
-
-
-def _calm() -> np.ndarray:
-    """8 s at 120 bpm: a pulse-wave tune over a triangle bass and soft arpeggios."""
-    beat = .5
-    track = np.zeros(int(RATE * beat * 16))
-    bass = ["A2", "A2", "F2", "F2", "C3", "C3", "G2", "G2"]
-    for i, n in enumerate(bass):
-        _wrap_add(track, triangle(_note(n), beat * 2, .32, 1.2), int(RATE * i * beat * 2))
-    chords = [("A3", "C4", "E4"), ("F3", "A3", "C4"), ("C4", "E4", "G4"), ("G3", "B3", "D4")]
-    for bar, chord in enumerate(chords):
-        for k in range(16):                                  # fast arpeggio, quiet
-            n = chord[k % 3]
-            _wrap_add(track, square(_note(n), _note(n), beat / 4, .035, .25, 18),
-                      int(RATE * (bar * beat * 4 + k * beat / 4)))
-    tune = ["E5", None, "C5", "D5", "E5", None, "A4", None, "F5", "E5", "C5", None, "D5", None, "B4", None]
-    for i, n in enumerate(tune):
-        if n:
-            _wrap_add(track, square(_note(n), _note(n), beat * .9, .07, .5, 3.5), int(RATE * i * beat))
-    return track
-
-
-def _battle() -> np.ndarray:
-    """8 s at 150 bpm: a driving bass, noise drums and a short square riff."""
-    beat = .4
-    bars = 5
-    track = np.zeros(int(RATE * beat * 4 * bars))
-    roots = ["A2", "A2", "F2", "G2", "E2"]
-    for bar, root in enumerate(roots):
-        for k in range(8):
-            octave = 2 if k % 2 else 1
-            _wrap_add(track, triangle(_note(root) * octave, beat / 2, .34, 6),
-                      int(RATE * (bar * beat * 4 + k * beat / 2)))
-        for k in range(4):
-            at = int(RATE * (bar * beat * 4 + k * beat))
-            if k % 2 == 0:
-                _wrap_add(track, square(160, 50, .12, .3, .5, 20), at)            # kick
-            else:
-                _wrap_add(track, noise(.12, .22, 22, 7000, bar * 4 + k), at)       # snare
-            _wrap_add(track, noise(.03, .07, 80, 16000, k), at + int(RATE * beat / 2))
-    riff = ["A4", "C5", "E5", "D5", "C5", "A4", "G4", "A4"]
-    for bar in (1, 3):
-        for k, n in enumerate(riff):
-            _wrap_add(track, square(_note(n), _note(n), beat / 2, .06, .25, 7),
-                      int(RATE * (bar * beat * 4 + k * beat / 2)))
-    return track
-
-
-def music() -> dict:
-    out = {}
-    for name, track in (("calm", _calm()), ("battle", _battle())):
-        peak = float(np.max(np.abs(track))) or 1.0
-        out[name] = track * (.72 / peak)
-    return out

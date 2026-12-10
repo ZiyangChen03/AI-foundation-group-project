@@ -1,15 +1,14 @@
 """Sounds for the cyber look: dark synths and digital zaps.
 
 Detuned saw waves through a sweeping low-pass, FM blips for the interface,
-crushed noise for impacts. The menu loop is a slow minor pad with a pulsing
-bass; the battle loop drives sixteenth notes over a four-on-the-floor kick.
+crushed noise for impacts.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
-from .sound import RATE, _note, _wrap_add
+from .sound import RATE, _note
 
 
 def _t(seconds: float) -> np.ndarray:
@@ -110,50 +109,3 @@ def recipes() -> dict:
         "go": _mix(fm(440, 440, .15, .16, 2, 2, 10), saw(_note("A4"), .45, .18, 4, cutoff=(6000, 1200)),
                    offsets=[0, .1]),
     })
-
-
-def _calm() -> np.ndarray:
-    """12 s at 80 bpm: a minor pad, a pulsing filtered bass, a distant ping."""
-    beat = .75
-    track = np.zeros(int(RATE * beat * 16))
-    chords = (("A2", "E3", "C4"), ("F2", "C3", "A3"), ("D2", "A2", "F3"), ("E2", "B2", "G3"))
-    for i, chord in enumerate(chords):
-        for n in chord:
-            _wrap_add(track, saw(_note(n), beat * 5, .09, .25, .01, (900, 500), attack=.6),
-                      int(RATE * (i * beat * 4 - beat * .5)))
-        for k in range(8):                                  # bass on the eighths, breathing
-            _wrap_add(track, saw(_note(chord[0]) / 2, beat / 2, .16, 6, .003, (700, 150)),
-                      int(RATE * (i * beat * 4 + k * beat / 2)))
-    for start in (1.0, 7.0):
-        _wrap_add(track, fm(1318, 1318, 1.5, .05, 3.5, 1, 3), int(RATE * start))
-    return track
-
-
-def _battle() -> np.ndarray:
-    """8 s at 120 bpm: kick on every beat, crushed hats, a sixteenth saw arpeggio."""
-    beat = .5
-    track = np.zeros(int(RATE * beat * 16))
-    roots = ("A1", "A1", "F1", "G1")
-    for bar, root in enumerate(roots):
-        base = _note(root)
-        for k in range(4):
-            at = int(RATE * (bar * beat * 4 + k * beat))
-            _wrap_add(track, kick(.5), at)
-            _wrap_add(track, crushed(.05, .08, 60, 4, 2, bar * 4 + k), at + int(RATE * beat / 2))
-            if k % 2:
-                _wrap_add(track, crushed(.18, .2, 16, 3, 6, 40 + bar * 4 + k), at)
-        for k in range(16):
-            step = (0, 12, 7, 12, 3, 12, 7, 15)[k % 8]
-            f = base * 4 * 2 ** (step / 12)
-            _wrap_add(track, saw(f, beat / 4, .06, 14, .004, (3500, 900)),
-                      int(RATE * (bar * beat * 4 + k * beat / 4)))
-        _wrap_add(track, saw(base * 2, beat * 4, .14, 1.2, .004, (500, 200)), int(RATE * bar * beat * 4))
-    return track
-
-
-def music() -> dict:
-    out = {}
-    for name, track in (("calm", _calm()), ("battle", _battle())):
-        peak = float(np.max(np.abs(track))) or 1.0
-        out[name] = track * (.75 / peak)
-    return out

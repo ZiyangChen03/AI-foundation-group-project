@@ -42,7 +42,6 @@ def build_agents(board: str, picks) -> list:
 
 
 class VersusSplash(Scene):
-    music = "battle"
     MODE, LABEL = "ALL HANDS", "LINK ESTABLISHED  //  ENGAGE"
     MIN_TIME = 2.7
 
