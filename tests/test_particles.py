@@ -38,7 +38,7 @@ def test_constraints_match_the_exact_belief(config):
     """The single-ship checks accept exactly the layouts the exact belief keeps."""
     layouts = list(all_layouts(config))
     constraints = exact = None
-    for env, before, after, cell in random_shots(config, games=6):
+    for _env, before, after, cell in random_shots(config, games=6):
         if not before.history:
             constraints, exact = Constraints(config), Belief.prior(config)
         outcome = observed_outcome(before, after)
