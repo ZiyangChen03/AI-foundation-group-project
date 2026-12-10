@@ -1,0 +1,23 @@
+classic density-parity: NetConfig(channels=32, layers=4, use_density=True, residual=0.0, use_parity=True)  TrainConfig(games=100000, parallel=256, batch=256, replay_ratio=8, buffer=200000, learn_start=10000, lr=0.0003, gamma=1.0, target_every=1000, eps_start=1.0, eps_end=0.02, eps_fraction=0.1, double=True, grad_clip=10.0, eval_every=5000, seed=0, device='cpu')
+games       0  eval  95.57 ± 0.53  train    nan  eps 1.000  loss nan       4s
+games    5002  eval  48.97 ± 0.82  train  74.58  eps 0.510  loss 0.026     726s
+games   10005  eval  53.88 ± 0.95  train  56.97  eps 0.020  loss 0.143    1212s
+games   15002  eval  49.41 ± 0.84  train  50.02  eps 0.020  loss 0.214    1637s
+games   20006  eval  48.43 ± 0.76  train  49.00  eps 0.020  loss 0.280    2053s
+games   25001  eval  46.65 ± 0.67  train  48.31  eps 0.020  loss 0.334    2461s
+games   30006  eval  46.23 ± 0.68  train  47.54  eps 0.020  loss 0.422    2864s
+games   35001  eval  46.42 ± 0.66  train  47.41  eps 0.020  loss 0.481    3261s
+games   40003  eval  46.38 ± 0.64  train  47.55  eps 0.020  loss 0.500    3671s
+games   45001  eval  46.89 ± 0.65  train  47.23  eps 0.020  loss 0.461    4086s
+games   50004  eval  46.51 ± 0.62  train  46.85  eps 0.020  loss 0.420    4463s
+games   55004  eval  45.76 ± 0.65  train  46.42  eps 0.020  loss 0.427    4831s
+games   60000  eval  46.10 ± 0.64  train  46.49  eps 0.020  loss 0.390    5201s
+games   65004  eval  46.64 ± 0.63  train  48.15  eps 0.020  loss 0.301    5582s
+games   70006  eval  47.60 ± 0.56  train  47.81  eps 0.020  loss 0.301    5959s
+games   75003  eval  46.58 ± 0.61  train  47.56  eps 0.020  loss 0.332    6334s
+games   80000  eval  45.60 ± 0.65  train  46.79  eps 0.020  loss 0.341    6703s
+games   85005  eval  46.22 ± 0.63  train  46.77  eps 0.020  loss 0.355    7072s
+games   90006  eval  46.78 ± 0.60  train  47.59  eps 0.020  loss 0.330    7445s
+games   95007  eval  46.08 ± 0.62  train  47.37  eps 0.020  loss 0.316    7821s
+games  100000  eval  45.85 ± 0.63  train  46.91  eps 0.020  loss 0.302    8201s
+done in 137.0 min; best validation 45.596 at 80000 games; final 45.852

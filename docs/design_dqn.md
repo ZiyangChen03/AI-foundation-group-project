@@ -17,7 +17,9 @@ and a two-page report in `report/dqn_report.pdf`.
 - **On 10×10,** on 2,000 test boards, the board-only DQN (A) reaches 53.0 shots.
   Adding the density map as an input plane (B) reaches **45.85**, 1.20 ± 0.46 shots
   behind probability density (44.65). Using the density as a fixed baseline under a
-  learned correction (C) did not improve on it (46.05).
+  learned correction (C) did not improve on it (46.05). Adding the parity map as
+  well (D, the proposal's "ship-placement and parity maps" version) reaches 45.93,
+  level with B (+0.08 ± 0.33 shots, paired on the same boards).
 - **No learned agent beats probability density.** Each variant was trained with one
   seed and untuned settings; run A became unstable after 15k games.
 
@@ -44,10 +46,11 @@ what it lacked was not tested.
 | Choice | Decision | Reason |
 |---|---|---|
 | Reward and discount | −1 per shot, γ = 1 | The return equals −(shots). Games always end, and every shot costs the same. γ = 0.9 would make 45- and 60-shot games look almost equal (−9.91 against −9.98) |
-| State | Planes: hit, miss, sunk, on-board (all 1s), and ships afloat per length 1–5; B and C add the density map scaled to max 1 | Observations are exact, so the board plus the remaining ships is a Markov state. The density is computed from the board, so it is a feature, not new information. The on-board plane separates the board edge (zero padding) from unknown cells |
+| State | Planes: hit, miss, sunk, on-board (all 1s), and ships afloat per length 1–5; B and C add the density map scaled to max 1; D adds the density and the parity map (below) | Observations are exact, so the board plus the remaining ships is a Markov state. The density is computed from the board, so it is a feature, not new information. The on-board plane separates the board edge (zero padding) from unknown cells |
 | Network | 4 × (3×3 conv, 32 channels, ReLU), 34.6k weights | Weight sharing: the same local pattern applies at every cell. Four layers give a 9×9 view, enough to see a carrier through any cell. 32 channels were measured 1.7× cheaper than 64 |
 | Head | Dueling: Q = V + A − mean A over legal cells; A from a 1×1 conv, V from global mean and max pooling | The shots still needed depend on the whole board, which a 9×9 window cannot see; the choice of cell is local. The argmax depends only on A |
 | Residual (C) | Q = c·d̂ + network, c = 1, A's last layer starting at 0 | The untrained agent plays exactly like probability density |
+| Parity map (D) | 1 on the untried cells where (row + column) is a multiple of the shortest ship afloat, or on every untried cell if none is | The proposal's "ship-placement and parity maps" version. Every ship afloat covers at least one of these cells, so they are the cells hunt-target + parity searches (`HuntTargetAgent._hunt_cells`; a test checks they match) |
 | Targets | Double DQN, Huber loss, target network copied every 1,000 steps | The max over 100 noisy cells overestimates; Huber limits outlier errors; a frozen target stops the network chasing itself |
 | Masking | Fired cells get −∞ when acting and inside the target max | No wasted shots; avoids PR #14's "untried looks best" problem |
 
@@ -106,6 +109,14 @@ what it lacked was not tested.
 | DQN-A (board) | 53.00 | 0.45 | +8.35 ± 0.54 | 17.68 | 35.31 | 12.4 min |
 | **DQN-B (+ density input)** | **45.85** | 0.32 | +1.20 ± 0.46 | 17.09 | 28.76 | 14.1 min |
 | DQN-C (residual) | 46.05 | 0.32 | +1.41 ± 0.46 | 19.69 | 26.36 | 14.0 min |
+| DQN-D (+ density and parity) | 45.93 | 0.33 | +1.28 ± 0.47 | 22.81 | 23.12 | 137 min (CPU) |
+
+D was trained with B's settings, on a Windows CPU instead of the Apple GPU, so its
+training time is not comparable. Paired with B on the same boards, D − B =
++0.08 ± 0.33 (D better on 954 boards, worse on 926, tied on 120). The benchmark
+file was regenerated on the CPU for this row; A and C come out at 52.999 and
+46.062 there, because nearly tied Q-values are ordered differently, and this table
+keeps their original numbers.
 
 "Hunting" counts shots fired while no unsunk hit is showing; "targeting" counts the
 rest.
@@ -125,6 +136,7 @@ belief-state planner for belief greedy and the optimum).
 | belief greedy | 8.920 ± 0.015 | +0.004 ± 0.011 | 8.913 |
 | **DQN-A, lr 3e-4** (75 s, `final.pt`) | **8.924** | +0.008 ± 0.015 | 8.924 |
 | DQN-A, lr 1e-4 (`final.pt`) | 8.962 | +0.046 ± 0.015 | 8.962 |
+| DQN-D, density + parity (`final.pt`) | – | – | 8.814 |
 | optimal V\* (from `planning.py`) | – | – | 8.746 |
 
 An earlier version of this table played each tie-breaking agent once per layout,
@@ -133,16 +145,23 @@ greedy at 8.879, against exact values of 8.909 and 8.913), and it gave the DQN's
 difference to density as +0.06 ± 0.26. The exact difference is +0.015: the DQN is
 better on 127 layouts and worse on 137.
 
+DQN-D was trained with DQN-A's 4×4 settings (100k games, `final.pt`) and scored
+with `scripts/exact_4x4.py` only: 8.814, −0.095 against density (better on 135
+layouts, worse on 129). There is no density-only 4×4 run with the same settings,
+so this does not separate the parity map from the density map.
+
 ### Learning curves (validation, 500 boards; density scores 44.13 on them)
 
-| Games | A | B | C |
-|---|---|---|---|
-| 0 | 90.5 | 93.5 | 44.1 |
-| 5k | 55.6 | 50.5 | 56.3 |
-| 15k | **52.4** | 49.6 | 47.4 |
-| 30k | 52.9 | 46.3 | 45.9 |
-| 55k | 60.6 | 45.9 | 44.6 |
-| 100k | 55.8 | **45.7** | 45.6 |
+| Games | A | B | C | D |
+|---|---|---|---|---|
+| 0 | 90.5 | 93.5 | 44.1 | 95.6 |
+| 5k | 55.6 | 50.5 | 56.3 | 49.0 |
+| 15k | **52.4** | 49.6 | 47.4 | 49.4 |
+| 30k | 52.9 | 46.3 | 45.9 | 46.2 |
+| 55k | 60.6 | 45.9 | 44.6 | 45.8 |
+| 100k | 55.8 | **45.7** | 45.6 | 45.9 |
+
+D's best was 45.6 at 80k games (`best.pt`).
 
 ## 5. Findings
 
@@ -162,14 +181,19 @@ better on 127 layouts and worse on 137.
 4. **A is unstable.** Its best was at 15k games; afterwards validation wandered
    between 53 and 62 while the training loss rose from 0.36 to 1.9. This is the
    usual DQN divergence.
-5. **There is little headroom.** On 4×4 greedy is within 2% of optimal, and belief
+5. **The parity map moves shots, not the total.** D hunts in more shots than B
+   (22.8 against 17.1) and targets in fewer (23.1 against 28.8), closer to
+   density's split, but its total is level with B. The density already marks
+   where ships can fit, so the parity map adds little on top of it.
+6. **There is little headroom.** On 4×4 greedy is within 2% of optimal, and belief
    greedy is level with density on 10×10, so beating density likely means gaining
    less than a shot.
 
 ## 6. Limitations and next steps
 
 - **Limitations:** one seed per variant, no hyperparameter search, a single
-  validation set.
+  validation set. The parity-only variant (`--variant parity`, board + parity
+  without the density) is implemented but not trained.
 - **Stability:** a lower learning rate and less frequent target copies to fix A;
   then early stopping.
 - **Fewer games:** n-step returns.
@@ -186,11 +210,15 @@ uv run --extra dqn scripts/train_dqn.py --board mini --variant board --games 100
 uv run --extra dqn scripts/train_dqn.py --board classic --variant board    --games 100000 --eval-every 5000 --eps-fraction 0.1
 uv run --extra dqn scripts/train_dqn.py --board classic --variant density  --games 100000 --eval-every 5000 --eps-fraction 0.1
 uv run --extra dqn scripts/train_dqn.py --board classic --variant residual --games 100000 --eval-every 5000 --eps-start 0.1 --eps-fraction 0.1
+uv run --extra dqn scripts/train_dqn.py --board classic --variant density-parity --games 100000 --eval-every 5000 --eps-fraction 0.1
+uv run --extra dqn scripts/train_dqn.py --board mini --variant density-parity --games 100000 --eval-every 10000 --learn-start 5000
 uv run --extra dqn scripts/benchmark_dqn.py classic results/dqn/classic_board_s0/best.pt \
-    results/dqn/classic_density_s0/best.pt results/dqn/classic_residual_s0/final.pt   # ~5 min
+    results/dqn/classic_density_s0/best.pt results/dqn/classic_residual_s0/final.pt \
+    results/dqn/classic_density-parity_s0/best.pt                                      # ~5 min
 uv run --extra dqn scripts/benchmark_dqn.py mini results/dqn/mini_board_s0/final.pt \
     results/dqn/mini_board_lr1e-4_s0/final.pt                                         # ~1 min
-uv run --extra dqn scripts/exact_4x4.py results/dqn/mini_board_s0/final.pt            # ~25 s
+uv run --extra dqn scripts/exact_4x4.py results/dqn/mini_board_s0/final.pt \
+    results/dqn/mini_density-parity_s0/final.pt                                       # ~1 min
 ```
 
 Which checkpoint each table uses, and why: `results/dqn/README.md`.
