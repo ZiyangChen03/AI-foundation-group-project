@@ -64,7 +64,7 @@ def test_every_available_player_plays_a_legal_game(config):
 
 
 def test_models_without_a_saved_file_are_offered_greyed_out(tmp_path, monkeypatch):
-    for name in ("DQN_DIR", "Q_TABLE_DIR", "BELIEF_Q_DIR", "Q_10X10_DIR"):
+    for name in ("DQN_DIR", "WINDOWS_DIR", "Q_TABLE_DIR", "BELIEF_Q_DIR", "Q_10X10_DIR"):
         monkeypatch.setattr(models, name, tmp_path / name)
     found = {c.key: c for c in models.choices(MINI)}
     for key in ("dqn", "q:board", "q:belief"):
@@ -73,6 +73,7 @@ def test_models_without_a_saved_file_are_offered_greyed_out(tmp_path, monkeypatc
 
 def test_dqn_runs_are_named_and_use_the_reported_checkpoint(tmp_path, monkeypatch):
     monkeypatch.setattr(models, "DQN_DIR", tmp_path)
+    monkeypatch.setattr(models, "WINDOWS_DIR", tmp_path / "none")
     for run in ("classic_board_s0", "classic_residual_s0", "classic_density-parity_s0",
                 "mini_board_lr1e-4_s0", "mini_board_s0"):
         (tmp_path / run).mkdir()
@@ -87,6 +88,25 @@ def test_dqn_runs_are_named_and_use_the_reported_checkpoint(tmp_path, monkeypatc
     assert models._reported_checkpoint("classic", "residual") == "final.pt"
     assert models._reported_checkpoint("classic", "density") == "best.pt"
     assert models._reported_checkpoint("mini", "board") == "final.pt"
+
+
+def test_the_2x2_window_dqns_are_offered_on_their_own_board():
+    mini = {c.key: c for c in models.choices(MINI)}
+    classic = {c.key: c for c in models.choices(CLASSIC)}
+    small = mini["dqn:windows_4x4/C_s0"]
+    assert small.name == "DQN-A: board only (2x2 windows)"
+    assert "17,826 weights" in small.detail and small.shots_note == "exact"
+    board = classic["dqn:windows_10x10/A_2x2x4_lr1e-4_t2000_s0"]
+    density = classic["dqn:windows_10x10/B_2x2x4_s0"]
+    assert board.shots_note == density.shots_note == "2,000 test boards"
+    assert board.shots == pytest.approx(50.1, abs=0.01) and density.shots == pytest.approx(45.2, abs=0.01)
+    assert not any(k.startswith("dqn:windows_10x10") for k in mini)
+    assert not any(k.startswith("dqn:windows_4x4") for k in classic)
+    for config, choice in ((MINI, small), (CLASSIC, board), (CLASSIC, density)):
+        if choice.available:
+            agent = choice.make()
+            assert agent.model.net.kernel == 2
+            assert play_solo(agent, config, seed=1).num_shots <= config.num_cells
 
 
 def test_every_learned_or_fixed_player_has_its_average_shots():
