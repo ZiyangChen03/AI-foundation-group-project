@@ -1,0 +1,58 @@
+{
+  "board": "mini",
+  "variant": "board",
+  "net": {
+    "channels": 32,
+    "layers": 2,
+    "use_density": false,
+    "residual": 0.0,
+    "kernel": 3,
+    "blocks": true
+  },
+  "train": {
+    "games": 100000,
+    "parallel": 256,
+    "batch": 256,
+    "replay_ratio": 8,
+    "buffer": 200000,
+    "learn_start": 5000,
+    "lr": 0.0003,
+    "gamma": 1.0,
+    "target_every": 1000,
+    "eps_start": 1.0,
+    "eps_end": 0.02,
+    "eps_fraction": 0.3,
+    "double": true,
+    "grad_clip": 10.0,
+    "eval_every": 10000,
+    "seed": 3,
+    "device": "mps"
+  },
+  "validation_boards": 264,
+  "seconds": 167.60411500930786,
+  "parameters": 7842,
+  "final": {
+    "games": 100017,
+    "eval_mean": 12.79924201965332,
+    "eval_sem": 0.14768442511558533,
+    "train_mean": 12.561906665334266,
+    "epsilon": 0.020000000000000018,
+    "loss": 0.24218999886814552,
+    "grad_steps": 39872,
+    "seconds": 167.59570384025574,
+    "training_shots": 1280768,
+    "training_seconds": 167.1797091960907
+  },
+  "best": {
+    "eval_mean": 12.416666984558105,
+    "games": 60022,
+    "eval_sem": 0.17258891463279724,
+    "train_mean": 12.579826052184345,
+    "epsilon": 0.020000000000000018,
+    "loss": 0.21216528400590148,
+    "grad_steps": 24208,
+    "seconds": 103.76266503334045,
+    "training_shots": 779520,
+    "training_seconds": 103.50058317184448
+  }
+}
