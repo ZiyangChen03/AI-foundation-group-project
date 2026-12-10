@@ -12,7 +12,8 @@ import pytest
 from battleship import theme as t
 from battleship.game import gfx, skins, sound
 from battleship.game.app import GameApp, Settings, _Screen
-from battleship.game.title import TitleScene
+from battleship.game.menus import PauseScene, SettingsScene, ThemeScene
+from battleship.game.title import THEME, TitleScene
 
 
 @pytest.fixture(autouse=True)
@@ -115,6 +116,40 @@ def test_every_look_plays_from_the_title_into_a_battle(name):
     assert any(layer.key == "canvas" for layer in layers)
 
 
+def test_the_theme_screen_switches_the_look_on_the_spot():
+    app = GameApp(Settings(sound=False), sound=False)
+    title = TitleScene(app, skip_intro=True)
+    app.stack = [title]
+    title.enter()
+    for _ in range(4):
+        run(app, .05, [key(pygame.K_DOWN)])
+    assert title.focus == THEME
+    run(app, .6, [key(pygame.K_RETURN)])
+    assert isinstance(app.top, ThemeScene)
+    standard = t.ACCENT
+    run(app, .1, [key(pygame.K_DOWN)])
+    run(app, .1, [key(pygame.K_RETURN)])
+    assert app.settings.theme == "cyber" and app.skin.name == "cyber" and t.ACCENT != standard
+    run(app, .1, [key(pygame.K_DOWN)])
+    run(app, .1, [key(pygame.K_RETURN)])
+    assert app.settings.theme == "retro" and app.layout.canvas == (640, 480)
+    run(app, .1, [key(pygame.K_UP)])
+    run(app, .1, [key(pygame.K_UP)])
+    run(app, .1, [key(pygame.K_RETURN)])
+    assert app.settings.theme == "default" and t.ACCENT == standard
+    run(app, .6, [key(pygame.K_ESCAPE)])
+    assert app.top is title
+    assert "THEME" in PauseScene.OPTIONS and "THEME" not in SettingsScene.ROWS
+
+
+def test_the_theme_is_saved_with_the_settings(tmp_path):
+    path = tmp_path / "settings.json"
+    Settings(theme="retro").save(path)
+    assert Settings.load(path).theme == "retro"
+    path.write_text('{"theme": "neon"}', encoding="utf-8")
+    assert Settings.load(path).theme == "default"
+
+
 @pytest.mark.parametrize("name", skins.NAMES)
 def test_every_look_has_every_sound_and_both_loops(name):
     effects, loops = sound.bank(name)
@@ -145,3 +180,20 @@ def test_a_window_dragged_down_to_nothing_still_draws(monkeypatch):
         title.enter()
         run(app, .2)
         assert app.layout.unit > 0
+
+
+def test_switching_look_with_sound_off_builds_the_new_sounds_later():
+    pygame.mixer.quit()
+    s = sound.Sound(True, True, "default")
+    s.warm()
+    s._building.join(30)
+    if s.failed:
+        pytest.skip("no audio device")
+    s.enabled = False
+    s.set_theme("cyber")
+    s.enabled = True
+    s.warm()
+    s._building.join(30)
+    assert s.ready and s.sounds is s.banks["cyber"][0]
+    s.music("calm")                                       # the music swap happens here
+    assert s.loops is s.banks["cyber"][1]
