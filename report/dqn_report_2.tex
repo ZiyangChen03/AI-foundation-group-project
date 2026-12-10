@@ -1,0 +1,220 @@
+\documentclass[conference,10pt]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{cite}
+\usepackage{stfloats}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+\begin{document}
+
+\title{Deep Q-Networks for Battleship:\\Smaller Windows on the 4$\times$4 Board}
+
+\author{\IEEEauthorblockN{Le Cheng}
+\IEEEauthorblockA{Khoury College of Computer Sciences\\
+Northeastern University, Boston, MA, USA\\
+cheng.l1@northeastern.edu}}
+
+\maketitle
+
+\begin{abstract}
+Our Deep Q-Network (DQN) plays Battleship by scoring every square through a
+small window of the board. On 4$\times$4 it is level with the
+probability-density heuristic (8.92 against 8.86 shots); on 10$\times$10 it needs
+53.00 shots from the board alone and 45.85 with the density map as an input,
+against 44.65 for density. Its window was built for the 10$\times$10 board and
+reused on 4$\times$4. Following a suggestion by the teaching assistant, Akhilesh
+Kasturi, we replace it on 4$\times$4 with overlapping 2$\times$2 windows. Over
+five seeds each, the 2$\times$2 network plays as well as the current one (8.88
+against 8.91 shots) with half the weights, while 2$\times$2 blocks that do not
+overlap need 12.61.
+\end{abstract}
+
+\section{Earlier Results}
+Ships are placed uniformly at random; each shot reveals \emph{miss}, \emph{hit}
+or \emph{sunk}. We treat the visible board plus the ships still afloat as the
+state, every shot as reward $-1$ and $\gamma=1$, so $Q(s,a)$ is minus the
+expected number of shots still needed after firing at $a$. DQN~\cite{mnih2015}
+learns $Q$ with a network instead of a table, trained on Double DQN
+targets~\cite{vanhasselt2016} from a replay buffer; a trained agent fires at the
+unfired square with the highest $Q$. Each run plays 100k games on 256 boards in
+parallel. On 4$\times$4 (ships of 3 and 2) the agent plays all 264 layouts,
+which gives the exact expected shots; on 10$\times$10 (ships of 5, 4, 3, 3, 2) it
+plays 2{,}000 held-out boards.
+
+Table~\ref{tab:earlier} gives the results. From the board alone, DQN learns
+4$\times$4 in 75 seconds and is level with probability density~\cite{berry2011};
+on 10$\times$10 it needs 8.35 more shots than density. Adding the density map as
+an input plane closes most of that gap. Starting from density and learning a
+correction (``residual'') did not improve on it. No variant beat probability
+density.
+
+\begin{table}[!b]
+\caption{Earlier results: mean shots to sink the fleet (lower is better)}
+\label{tab:earlier}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Agent & Shots & Paired vs.\ density (95\%) \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{10$\times$10, 2{,}000 test boards}}\\
+Random & 95.27 & $+50.62\pm0.45$ \\
+Probability density~\cite{berry2011} & 44.65 & -- \\
+DQN, board only & 53.00 & $+8.35\pm0.54$ \\
+DQN, + density input & \textbf{45.85} & $+1.20\pm0.46$ \\
+DQN, residual on density & 46.05 & $+1.41\pm0.46$ \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{4$\times$4, all 264 layouts}}\\
+Random & 14.23 & \\
+Probability density & 8.86 & -- \\
+DQN, board only & \textbf{8.92} & $+0.06\pm0.26$ \\
+Optimal (exact) & 8.75 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[b]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=1.1cm,
+              inner sep=3pt, font=\footnotesize},
+  arr/.style={-{Latex[length=1.6mm]}, thick}]
+\node[box, fill=gray!10] (in) {\textbf{Input}\\9 grids\\(the board)};
+\node[box, right=0.4cm of in] (l1) {Layer 1\\3$\times$3 window\\32 patterns};
+\node[box, right=0.3cm of l1] (l2) {Layer 2\\3$\times$3 window\\32 patterns};
+\node[box, right=0.3cm of l2] (l3) {Layer 3\\3$\times$3 window\\32 patterns};
+\node[box, right=0.3cm of l3] (l4) {Layer 4\\3$\times$3 window\\32 patterns};
+\node[box, right=0.7cm of l4, yshift=0.62cm, minimum height=0.8cm] (v)
+  {Whole board: \emph{how many}\\\emph{shots are left?}};
+\node[box, right=0.7cm of l4, yshift=-0.62cm, minimum height=0.8cm] (a)
+  {Each square: \emph{better or}\\\emph{worse than average?}};
+\node[box, right=0.6cm of l4, xshift=3.4cm] (q) {Add\\together};
+\node[box, fill=gray!10, right=0.4cm of q] (out) {\textbf{Output}\\one score\\per square};
+\node[box, right=0.4cm of out] (fire) {Fire at\\the best\\square};
+\draw[arr] (in) -- (l1); \draw[arr] (l1) -- (l2); \draw[arr] (l2) -- (l3);
+\draw[arr] (l3) -- (l4); \draw[arr] (l4.east) -- (v.west); \draw[arr] (l4.east) -- (a.west);
+\draw[arr] (v.east) -- (q); \draw[arr] (a.east) -- (q);
+\draw[arr] (q) -- (out); \draw[arr] (out) -- (fire);
+\draw[arr, dashed] (fire.south) -- ++(0,-0.72) -| (in.south);
+\end{tikzpicture}
+
+\caption{The current network, used on both boards. Each layer widens the view by one square on each side; after each shot (dashed line) the new board goes back in.}
+\label{fig:net}\end{figure*}
+
+\section{Current Network, Layer by Layer}
+Fig.~\ref{fig:net} shows the network. Each part has one job.
+\begin{itemize}
+\item \textbf{Input: 9 grids.} The board as it stands, one fact per grid: hits,
+misses, sunk ships, the board's edge, and how many ships of each length are
+still afloat.
+\item \textbf{Layer 1.} Looks at each square and its 3$\times$3 neighbourhood
+with 32 filters, small pattern detectors such as ``a hit beside me'' or ``a
+miss beside me''. Each filter outputs a map of where its pattern appears, so the
+layer passes 32 maps on.
+\item \textbf{Layers 2--4.} Each combines the 32 maps from the layer before into
+32 larger patterns, and widens the view by one square on each side: 5$\times$5,
+7$\times$7, then 9$\times$9. Larger views can capture, for example, two hits in
+a line, or a gap too short for any remaining ship. After layer 4, every square
+sees far enough to tell whether a 5-square ship can pass through it. The
+patterns are learned, not programmed.
+\item \textbf{Whole-board estimate.} Summarises all squares into one number:
+how many shots the game still needs.
+\item \textbf{Per-square estimate.} Turns each square's 32 values into one
+number: how much better or worse that square is than average.
+\item \textbf{Output.} The two are added into one score per square. Squares
+already fired at are blocked, and the agent fires at the best square. After
+each shot the new board goes back in.
+\end{itemize}
+The network has 34.6k weights, 80\% of them in layers 2--4.
+
+\section{Proposal: 2$\times$2 Windows on 4$\times$4}
+\textbf{Why.} On 4$\times$4 the longest ship has 3 squares, so a 5$\times$5
+view is enough. The current 9$\times$9 view mostly looks beyond the board's
+edge, which wastes effort.
+
+\textbf{What changes.} Only the four layers. Each looks through a 2$\times$2
+window instead of 3$\times$3; the input, the 32 filters per layer and the
+output stay the same. A 2$\times$2 window has no centre square, so it can only
+look to one side~\cite{evenkernel}. The layers therefore take turns: one looks
+right and down, the next left and up. Four such layers see a centred 5$\times$5
+area, exactly what the small board needs. The window slides one square at a
+time, so neighbouring windows overlap and every square keeps its own score.
+
+\section{Experiment}
+\textbf{Versions.} We train four networks on 4$\times$4: \emph{A}, the current
+network; \emph{B}, two 3$\times$3 layers, which also see 5$\times$5; \emph{C},
+the 2$\times$2 proposal; and \emph{D}, 2$\times$2 blocks that do not overlap
+(one layer that jumps two squares at a time, then layers that look at one block
+only, copied back to its four squares). B separates the effect of the window's
+shape from the size of the view, and D checks whether overlap matters. A unit
+test checks that C's view is the centred 5$\times$5.
+
+\textbf{Protocol.} Each version is trained five times (seeds 0--4) with the
+earlier 4$\times$4 settings, about two minutes per run on a laptop. Each trained
+agent plays all 264 layouts, and we report the final network of each run, since
+there is no separate test set on 4$\times$4.
+
+\begin{table}[t]
+\caption{Window experiment on 4$\times$4: exact mean shots over all 264
+layouts, five seeds per version (lower is better)}
+\label{tab:windows}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+ & Layers & View & Weights & Shots (mean $\pm$ sd) \\
+\midrule
+A & four 3$\times$3 (current) & 9$\times$9 & 34{,}626 & $8.914\pm0.055$ \\
+B & two 3$\times$3 & 5$\times$5 & 16{,}130 & $8.886\pm0.043$ \\
+C & four 2$\times$2, alternating & 5$\times$5 & 17{,}826 & $\mathbf{8.880}\pm0.078$ \\
+D & 2$\times$2 blocks, no overlap & 2$\times$2 & 7{,}842 & $12.607\pm0.162$ \\
+\bottomrule
+\end{tabular}\\[2pt]
+\footnotesize{Probability density: 8.86; optimal: 8.75.}
+\end{table}
+
+\textbf{Results.} Table~\ref{tab:windows} gives the results.
+\begin{itemize}
+\item \textbf{C plays as well as A with half the weights.} C needs
+$0.035\pm0.10$ fewer shots than A (95\% interval, unequal variances), a
+difference within the spread between seeds.
+\item \textbf{The view's size matters, not the window's shape.} B and C, both
+seeing 5$\times$5, are level ($0.006$ shots apart).
+\item \textbf{Overlap is essential.} D needs $3.73\pm0.20$ more shots than C, close
+to random play (14.23): within a block, the unfired squares receive the same
+score, so D cannot tell them apart.
+\end{itemize}
+One run of C (seed 0, 9.02) is worse than the other four (8.84--8.85), which
+gives C the largest spread of the three working versions.
+
+\section{Conclusion}
+On 4$\times$4, a 5$\times$5 view is enough: shrinking the view halves the
+network with no loss, whether through 2$\times$2 windows or fewer 3$\times$3
+layers, and overlapping windows are needed so that every square keeps its own
+score. The 10$\times$10 agent keeps 3$\times$3 windows, since 2$\times$2 would
+need twice as many layers to see 9$\times$9 there. Limitations: five seeds per
+version, and the 264 layouts serve as both validation and test set.
+
+\section*{Acknowledgment}
+We thank Akhilesh Kasturi for suggesting this experiment. The code,
+experiments and analysis were developed with the assistance of Claude
+(Anthropic), an AI assistant; the author designed the study, directed the work
+and is responsible for the results.
+
+\begin{thebibliography}{4}
+\bibitem{mnih2015} V.~Mnih \emph{et al.}, ``Human-level control through deep
+reinforcement learning,'' \emph{Nature}, vol.~518, no.~7540, pp.~529--533, 2015.
+\bibitem{vanhasselt2016} H.~van~Hasselt, A.~Guez, and D.~Silver, ``Deep
+reinforcement learning with double Q-learning,'' in \emph{Proc.\ AAAI}, 2016.
+\bibitem{berry2011} N.~Berry, ``Battleship,'' DataGenetics blog, Dec.\ 2011,
+\url{datagenetics.com/blog/december32011/}.
+\bibitem{evenkernel} S. Wu, G. Wang, P. Tang, F. Chen, and L. Shi,
+``Convolution with even-sized kernels and symmetric padding,'' in \emph{Proc.
+NeurIPS}, 2019.
+\end{thebibliography}
+
+\end{document}
