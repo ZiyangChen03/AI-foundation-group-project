@@ -48,6 +48,9 @@ def main(argv=None):
     p.add_argument("--games", type=int, default=20_000)
     p.add_argument("--channels", type=int, default=32)
     p.add_argument("--layers", type=int, default=4)
+    p.add_argument("--kernel", type=int, choices=(2, 3), default=3,
+                   help="3x3 windows, or 2x2 windows that alternate direction")
+    p.add_argument("--blocks", action="store_true", help="non-overlapping 2x2 blocks")
     p.add_argument("--residual", type=float, help="density weight c for the residual variant")
     p.add_argument("--eval-games", type=int, default=500, help="10x10 validation boards")
     p.add_argument("--out", type=Path, help="default: results/dqn/<board>_<variant>_s<seed>")
@@ -66,7 +69,8 @@ def main(argv=None):
     options = dict(VARIANTS[args.variant])
     if args.residual is not None and args.variant == "residual":
         options["residual"] = args.residual
-    net = NetConfig(args.channels, args.layers, **options)
+    net = NetConfig(args.channels, args.layers, kernel=args.kernel, blocks=args.blocks,
+                    **options)
     tc = TrainConfig(games=args.games, **{f: getattr(args, f) for f in asdict(TrainConfig())
                                           if f != "games"})
     if not tc.device:                     # so the log and summary.json say which device ran
