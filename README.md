@@ -1,6 +1,17 @@
 # AI-foundation-group-project
 Battleship AI
 
+### Three Q-learning methods: local check-in demo
+
+[qlearning-demo/README.md](qlearning-demo/README.md) contains a standalone viewer
+for Raw-board Q, Belief-state Q and Opponent Belief Q, with numeric Q values,
+single-shot playback and three included trained checkpoints. From `qlearning-demo`,
+run `python3 demo.py` with Python 3.12+ and open http://127.0.0.1:8765/.
+Each checkpoint uses one million training episodes and seed 0; Opponent Q also
+uses 1,000 history games from an edge-preferring opponent. These are local demo
+models, separate from the original multi-seed experiments. See the included
+training manifest, learning curves and 792-game replay verification.
+
 ## How to run
 
 This project uses [uv](https://docs.astral.sh/uv/) so everyone shares the same environment (Python 3.12 + pinned dependencies in `uv.lock`).

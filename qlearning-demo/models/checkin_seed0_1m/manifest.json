@@ -1,0 +1,227 @@
+{
+  "status": "complete",
+  "started_utc": "2026-12-09T23:59:10.510322+00:00",
+  "seed": 0,
+  "episodes_per_model": 1000000,
+  "python": "3.14.7 | packaged by Anaconda, Inc. | (main, Aug 14 2026, 10:13:42) [Clang 20.1.8 ]",
+  "purpose": "Single-seed check-in demonstration; not a new multi-seed benchmark.",
+  "sources": {
+    "repository": "ZiyangChen03/AI-foundation-group-project",
+    "main_tree": "48000312436a98f35e54142cf5804125aac0ee0e",
+    "opponent_commit": "c652b611c40e88f519c58a9515f5c3cb39341a35",
+    "files": [
+      {
+        "path": "battleship/__init__.py",
+        "blob_sha": "8ba7b84416daec1c1eaceae0560d87610e7878b3",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/__init__.py"
+      },
+      {
+        "path": "battleship/agents/__init__.py",
+        "blob_sha": "b4bbf632e8cc7de3d24cafa3896dd831ce49b318",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/agents/__init__.py"
+      },
+      {
+        "path": "battleship/agents/base.py",
+        "blob_sha": "1bba2161883b1e2fda588a08b32e0c3800fa7a3c",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/agents/base.py"
+      },
+      {
+        "path": "battleship/agents/belief.py",
+        "blob_sha": "7e82e6fa214f7bd01b080b970c2851e913d5776d",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/agents/belief.py"
+      },
+      {
+        "path": "battleship/agents/belief_q.py",
+        "blob_sha": "b7c011b15ddc7b5ae05ce9d4be59e3bf21f5ad5e",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/agents/belief_q.py"
+      },
+      {
+        "path": "battleship/agents/hunt_target.py",
+        "blob_sha": "aa13ade6ea4431aca18f24e0201a737029141b11",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/agents/hunt_target.py"
+      },
+      {
+        "path": "battleship/agents/opponent.py",
+        "blob_sha": "5b5eb0725b0dd4e4f3280f8465483de6b8e534ad",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/agents/opponent.py"
+      },
+      {
+        "path": "battleship/agents/probability.py",
+        "blob_sha": "fb7dc1e67eaed7bc2418588a055a4647d92d7028",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/agents/probability.py"
+      },
+      {
+        "path": "battleship/agents/random.py",
+        "blob_sha": "8e2c40a281285c1290c7281f64fe85e69cca0130",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/agents/random.py"
+      },
+      {
+        "path": "battleship/belief.py",
+        "blob_sha": "df885adc7945110bdf284000ab41095bdc888da3",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/belief.py"
+      },
+      {
+        "path": "battleship/config.py",
+        "blob_sha": "ccedcff92d2f2a49c5488440b09ee790f3609af4",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/config.py"
+      },
+      {
+        "path": "battleship/env.py",
+        "blob_sha": "e8c6b43b38d4bb56ca1db8eee08dadd78cbfe0b0",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/env.py"
+      },
+      {
+        "path": "battleship/layout.py",
+        "blob_sha": "ff83abbbaa8ba404e86b8dbd830c2bf914541363",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/layout.py"
+      },
+      {
+        "path": "battleship/opponents.py",
+        "blob_sha": "0f9646d78677da592536a0588fc1edbd4e1dc5bb",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/opponents.py"
+      },
+      {
+        "path": "battleship/particles.py",
+        "blob_sha": "ad2bfc061e10eb4f8c627c4854315119d9fac43f",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/particles.py"
+      },
+      {
+        "path": "battleship/planning.py",
+        "blob_sha": "a77b5093312dc7a684dba44b8f2ec7437673dc63",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/planning.py"
+      },
+      {
+        "path": "battleship/q_learning/Q_learning.py",
+        "blob_sha": "28a816580a56b7b31e9e0b7279ce7efff228ad00",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/q_learning/Q_learning.py"
+      },
+      {
+        "path": "battleship/q_learning/__init__.py",
+        "blob_sha": "2e2721459fb50ae59100c0db95329c41e839a61c",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/q_learning/__init__.py"
+      },
+      {
+        "path": "battleship/q_learning/__main__.py",
+        "blob_sha": "359991dd4a9b11cd4ca04b215fafc8a4dc675f95",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/q_learning/__main__.py"
+      },
+      {
+        "path": "battleship/rollout.py",
+        "blob_sha": "b1db32255bbe25f43d9b0c6222e605e23ae90e70",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/rollout.py"
+      },
+      {
+        "path": "battleship/runner.py",
+        "blob_sha": "0cd3dfefcb980c15a0f9c0276c71cfb67edcbc61",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/runner.py"
+      },
+      {
+        "path": "battleship/tournament.py",
+        "blob_sha": "ff8f4f0ab51e51704b4f77f5c0ce468743661e3a",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/48000312436a98f35e54142cf5804125aac0ee0e/battleship/tournament.py"
+      },
+      {
+        "path": "battleship/opponent_belief_q/agent.py",
+        "blob_sha": "23ec06f9ce06cf40b858a1da3b403a9057a0d78b",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/c652b611c40e88f519c58a9515f5c3cb39341a35/battleship/opponent_belief_q/agent.py"
+      },
+      {
+        "path": "battleship/opponent_belief_q/__init__.py",
+        "blob_sha": "5340456f3513160c140aea8e1c922f0fb8973845",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/c652b611c40e88f519c58a9515f5c3cb39341a35/battleship/opponent_belief_q/__init__.py"
+      },
+      {
+        "path": "battleship/opponent_belief_q/raw_q_checkpoint.py",
+        "blob_sha": "41489ccd6a726f8099e721ef6ea21e214cba8474",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/c652b611c40e88f519c58a9515f5c3cb39341a35/battleship/opponent_belief_q/raw_q_checkpoint.py"
+      },
+      {
+        "path": "battleship/opponent_belief_q/README.md",
+        "blob_sha": "f889c70c947fa7457e6e7997a0e526df01bef60d",
+        "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/c652b611c40e88f519c58a9515f5c3cb39341a35/battleship/opponent_belief_q/README.md"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "name": "raw",
+      "status": "complete",
+      "command": [
+        "/opt/miniconda3/bin/python3.14",
+        "-m",
+        "battleship.q_learning",
+        "train",
+        "--episodes",
+        "1000000",
+        "--seeds",
+        "0",
+        "--eval-every",
+        "100000",
+        "--protocol",
+        "all",
+        "--output",
+        "/Users/chenziyang/Desktop/CS5100 final project/qlearning-demo/models/checkin_seed0_1m/raw"
+      ],
+      "started_utc": "2026-12-09T23:59:10.510591+00:00",
+      "returncode": 0,
+      "wall_seconds": 213.08955774997594,
+      "checkpoint": "models/checkin_seed0_1m/raw/seed_0.json.gz",
+      "bytes": 36201624,
+      "sha256": "fc290146e0e9ddb2c2159cb069b3490d193e914f813172893c5278dec9bc8c26"
+    },
+    {
+      "name": "belief",
+      "status": "complete",
+      "command": [
+        "/opt/miniconda3/bin/python3.14",
+        "/Users/chenziyang/Desktop/CS5100 final project/qlearning-demo/vendor/scripts/train_belief_q.py",
+        "--episodes",
+        "1000000",
+        "--seeds",
+        "0",
+        "--every",
+        "100000",
+        "--jobs",
+        "1",
+        "--output",
+        "/Users/chenziyang/Desktop/CS5100 final project/qlearning-demo/models/checkin_seed0_1m/belief"
+      ],
+      "started_utc": "2026-12-10T00:02:43.620555+00:00",
+      "returncode": 0,
+      "wall_seconds": 64.41947800002526,
+      "checkpoint": "models/checkin_seed0_1m/belief/seed_0.json.gz",
+      "bytes": 11468738,
+      "sha256": "17e6c1c776964450fa73e465289cbc881c6c6b2c69ac7cbca5037d3c1377db33"
+    },
+    {
+      "name": "opponent",
+      "status": "complete",
+      "command": [
+        "/opt/miniconda3/bin/python3.14",
+        "-m",
+        "battleship.opponent_belief_q.train",
+        "--episodes",
+        "1000000",
+        "--history-games",
+        "1000",
+        "--seeds",
+        "0",
+        "--every",
+        "100000",
+        "--strength",
+        "1.0",
+        "--uniform-models",
+        "/Users/chenziyang/Desktop/CS5100 final project/qlearning-demo/models/checkin_seed0_1m/belief",
+        "--output",
+        "/Users/chenziyang/Desktop/CS5100 final project/qlearning-demo/models/checkin_seed0_1m/opponent"
+      ],
+      "started_utc": "2026-12-10T00:03:48.045491+00:00",
+      "returncode": 0,
+      "wall_seconds": 87.25415404204978,
+      "checkpoint": "models/checkin_seed0_1m/opponent/seed_0.json.gz",
+      "bytes": 10524282,
+      "sha256": "8c4e292b8386300f04570101f78c9c86a515e5733e0e8214b7ef62a08cc83618"
+    }
+  ],
+  "finished_utc": "2026-12-10T00:05:15.305198+00:00"
+}

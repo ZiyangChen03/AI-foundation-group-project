@@ -1,0 +1,12 @@
+[
+  {
+    "path": "battleship/opponent_belief_q/train.py",
+    "blob_sha": "4855bb93723e3b12ef00e283852f68cb16dc7660",
+    "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/opponent-belief-q/battleship/opponent_belief_q/train.py"
+  },
+  {
+    "path": "scripts/train_belief_q.py",
+    "blob_sha": "7b4ec0d2125357cf2d976264642f5613c6fe873e",
+    "url": "https://github.com/ZiyangChen03/AI-foundation-group-project/blob/main/scripts/train_belief_q.py"
+  }
+]

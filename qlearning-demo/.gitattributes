@@ -1,0 +1,3 @@
+*.csv text eol=lf
+*.json.gz binary
+vendor/** -text

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Battleship · Three ways to learn Q</title>
+<style>
+:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#e5edf7;background:#0b111b;font-synthesis:none}*{box-sizing:border-box}body{margin:0}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:default;opacity:.35}main{max-width:1400px;margin:auto;padding:40px 38px}.eyebrow{color:#63d6bb;font-size:11px;letter-spacing:.2em;text-transform:uppercase;font-weight:700}.header{display:flex;justify-content:space-between;align-items:center;gap:20px}h1{font-size:38px;letter-spacing:-1.7px;margin:12px 0}p{color:#9baabe;font-size:14px;line-height:1.6;margin:8px 0}.pill{border:1px solid #2d3a4b;border-radius:30px;padding:9px 13px;font-size:12px;white-space:nowrap;color:#b7c5d7}.pill:before{content:'●';color:#63d6bb;margin-right:8px}.toolbar{display:flex;align-items:center;gap:12px;margin:27px 0 20px;flex-wrap:wrap}.toolbar label{font-size:12px;color:#9baabe}.toolbar input[type=number]{width:75px;background:#151e2b;border:1px solid #344155;border-radius:7px;color:white;padding:9px}.btn{border:1px solid #344155;border-radius:8px;background:#192434;color:#e5edf7;padding:10px 15px;font-size:13px}.primary{background:#67ddc2;color:#09241e;border-color:#67ddc2;font-weight:700}.spacer{flex:1}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.card{background:#111b29;border:1px solid #243248;border-radius:16px;overflow:hidden}.card-head{padding:23px 23px 17px}.index{font-size:10px;color:var(--accent);letter-spacing:.13em;text-transform:uppercase}h2{font-size:21px;margin:10px 0 6px;letter-spacing:-.5px}.description{font-size:12px;color:#93a4ba;height:34px;line-height:1.5}.stats{display:flex;gap:22px;margin-top:18px}.stat{font-size:11px;color:#93a4ba}.stat strong{display:block;font-size:23px;color:#edf3fb;margin-bottom:3px;font-variant-numeric:tabular-nums}.board-wrap{padding:0 23px 18px}.board{display:grid;grid-template-columns:19px repeat(4,1fr);gap:6px}.axis{font-size:10px;color:#8193ab;display:grid;place-items:center;min-height:15px}.cell{aspect-ratio:1;background:#1c2a3d;border:1px solid #304158;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;min-width:0;font-variant-numeric:tabular-nums}.cell .number{font-size:clamp(12px,1.55vw,22px);font-weight:650;letter-spacing:-.7px}.cell .kind{font-size:8px;color:#9aabc0;position:absolute;bottom:6px;letter-spacing:.05em;text-transform:uppercase}.cell.best{background:color-mix(in srgb,var(--accent) 15%,#142231);border-color:color-mix(in srgb,var(--accent) 60%,#304158)}.cell.chosen{box-shadow:inset 0 0 0 2px var(--accent);border-color:var(--accent)}.cell.miss{background:#142030;color:#667e99}.cell.hit{background:#49303a;color:#ffb1a6;border-color:#915250}.cell.sunk{background:#243b35;color:#7ce2bf;border-color:#497b66}.cell.excluded{opacity:.48}.cell.ship:after{content:'';position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:#ffe3a4}.card-foot{border-top:1px solid #243248;padding:17px 23px;min-height:125px}.decision{font-size:13px;color:var(--accent);font-weight:650}.detail{font-size:11px;color:#93a4ba;margin-top:7px;line-height:1.6}.history{font-family:ui-monospace,monospace;font-size:10px;color:#bdc9da;line-height:1.7;margin-top:9px;min-height:18px}.legend{display:flex;gap:20px;flex-wrap:wrap;margin-top:20px;color:#a5b4c9;font-size:11px}.legend b{color:#e6eef9}.note{margin-top:22px;border-left:2px solid #4b6a86;padding:1px 15px}.note p{font-size:12px}details{margin:26px 0 0;border:1px solid #27364c;border-radius:12px;background:#101925;padding:15px 18px}summary{cursor:pointer;font-size:13px}.form{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin:17px 0 12px}.form label{display:block;font-size:11px;color:#a3b4ca}.form input{width:100%;margin-top:7px;padding:11px;background:#0b131f;border:1px solid #33445b;border-radius:7px;color:white;font-size:12px}.status{color:#9baabe;font-size:12px;margin:12px 0;line-height:1.5}.error{color:#ffafa2}.footer{display:flex;justify-content:space-between;margin-top:26px;color:#73849a;font-size:10px;gap:20px}.footer a{color:#8da4c2}input[type=checkbox]{accent-color:#67ddc2}kbd{font:10px ui-monospace,monospace;border:1px solid #3b4c64;padding:2px 5px;border-radius:4px}@media(max-width:900px){main{padding:24px 18px}.grid{grid-template-columns:1fr}.form{grid-template-columns:1fr}.cell .number{font-size:24px}.header{align-items:flex-start}h1{font-size:29px}.cell{max-height:105px}.description{height:auto}}
+</style>
+<main>
+<div class="header"><div><div class="eyebrow">CS5100 · Battleship learning lab</div><h1>Three ways to learn Q.</h1><p>Same hidden fleet. Three representations. Watch each policy choose its next shot.</p></div><div class="pill" id="badge">Models not loaded</div></div>
+<div class="toolbar">
+<label>Layout <input id="layout" type="number" min="0" max="263" value="0"></label>
+<label>Policy seed <input id="seed" type="number" value="0"></label>
+<button class="btn" id="new" disabled>New game</button><div class="spacer"></div>
+<label><input type="checkbox" id="reveal"> Reveal fleet</label>
+<button class="btn" id="back" disabled>← Back</button><button class="btn" id="play" disabled>Auto play</button><button class="btn primary" id="next" disabled>Next shot →</button>
+</div>
+<div class="status" id="status" role="status" aria-live="polite">Load the three trained checkpoints below. No Q values are fabricated or generated by training.</div>
+<div class="grid" id="cards"></div>
+<div class="legend"><span><b>−8.42</b> Learned Q value</span><span><b>−20.00*</b> Initialization / untried action</span><span><b>—</b> Certain miss excluded by belief policy</span><span><b>Bright outline</b> Next selected shot</span></div>
+<div class="note"><p><b>Higher Q is better.</b> Reward = −1 per shot, γ = 1. Q estimates the negative remaining shot count after choosing an action and following the policy. Learned values can be inaccurate; compare performance using completed-game statistics.</p><p>Every click advances each unfinished agent by one shot. Their observations diverge after different choices. One shared layout is an illustrative example, not evidence that one method is better overall. Reveal is for the audience only.</p></div>
+<details id="setup" open><summary>Load trained models · local files only</summary>
+<p>Paste absolute checkpoint paths (.json.gz). Model loading may take time for large tables. No training runs.</p>
+<div class="form"><label>01 / Raw-board Q<input id="raw" placeholder="/path/to/raw/seed_0.json.gz" spellcheck="false"></label><label>02 / Belief-state Q<input id="belief" placeholder="/path/to/belief/seed_0.json.gz" spellcheck="false"></label><label>03 / Opponent Belief Q<input id="opponent" placeholder="/path/to/opponent/seed_0.json.gz" spellcheck="false"></label></div>
+<label style="font-size:12px;color:#a3b4ca"><input type="checkbox" id="historical"> Historical raw checkpoint: use opponent branch reader (v1–4, random ties / saved default)</label>
+<div style="margin-top:15px"><button class="btn primary" id="load">Load three models</button></div>
+<p>Opponent Q uses the frozen prior saved inside its checkpoint. Selecting a different layout does not change that learned prior. No opponent adaptation takes place during this demo.</p></details>
+<div class="footer"><span>Frozen evaluation · 4×4 · fleet 3 + 2 · sunk cells revealed · <kbd>Space</kbd> next shot</span><span>GitHub sources: <a href="https://github.com/ZiyangChen03/AI-foundation-group-project/tree/main" target="_blank" rel="noreferrer">main</a> + <a href="https://github.com/ZiyangChen03/AI-foundation-group-project/tree/opponent-belief-q/battleship/opponent_belief_q" target="_blank" rel="noreferrer">opponent-belief-q</a></span></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const methods=[{title:'Raw-board Q',sub:'Visible board + remaining ships',color:'#87b7ff',detail:'A separate Q-table row for each encoded public board.'},{title:'Belief-state Q',sub:'Consistent layouts + fired hits',color:'#c3a3ff',detail:'Uniform prior. Equivalent observations can share a belief key.'},{title:'Opponent Belief Q',sub:'Belief + a frozen learned opponent prior',color:'#67ddc2',detail:'The prior is learned from past games, then frozen before Q training.'}];
+let game=null,round=0,timer=null,loaded=false,busy=false;
+const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function message(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error);}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Auto play';}
+function controls(){const end=game&&round>=Math.max(...game.trajectories.map(t=>t.length))-1;$('next').disabled=!game||end||busy;$('back').disabled=!game||round===0||busy;$('play').disabled=!game||end||busy;$('new').disabled=!loaded||busy;$('load').disabled=busy;}
+function render(){
+ const shipCells=new Set(game?game.ships.flat():[]);
+ $('cards').innerHTML=methods.map((m,i)=>{
+  const frames=game?.trajectories[i],f=frames?.[Math.min(round,frames.length-1)];
+  let board='<span></span>'+['A','B','C','D'].map(c=>`<span class="axis">${c}</span>`).join('');
+  const qs=f?Object.values(f.values).map(v=>v.q):[],max=qs.length?Math.max(...qs):null;
+  for(let r=0;r<4;r++){board+=`<span class="axis">${r+1}</span>`;for(let c=0;c<4;c++){
+   const n=r*4+c,state=f?.board[n]||'?',v=f?.values[n],chosen=f?.next===n,best=v&&Math.abs(v.q-max)<1e-12;
+   let cls='cell',number='·',kind='',hint='Load trained model to see Q values';
+   if(state==='?'){
+    if(v){number=v.q.toFixed(2)+(v.learned?'':'*');kind=v.learned?'Q value':'default';hint=`${'ABCD'[c]}${r+1}: ${v.q}${v.learned?' learned':' initialization'}`;if(best)cls+=' best';}
+    else if(f){number='—';kind='excluded';cls+=' excluded';hint='No consistent layout covers this cell; excluded from this policy';}
+   }else{number=state==='o'?'○':state==='#'?'◆':'×';kind=state==='o'?'miss':state==='#'?'sunk':'hit';cls+=' '+kind;hint=kind;}
+   if(chosen)cls+=' chosen';if($('reveal').checked&&shipCells.has(n))cls+=' ship';
+   board+=`<div class="${cls}" title="${escapeHTML(hint)}"><span class="number">${number}</span><span class="kind">${kind}</span></div>`;
+  }}
+  const selected=f?.next!==null&&f?.next!==undefined?f.values[f.next]:null;
+  const decision=!f?'Waiting for checkpoint':f.done?'Fleet sunk · complete':`Next: ${f.nextLabel} · Q ${selected.q.toFixed(2)}${selected.learned?'':'*'}`;
+  const ties=f&&!f.done?Object.values(f.values).filter(v=>Math.abs(v.q-max)<1e-12).length:0;
+  const history=f?.history.map(s=>`${s.label} ${s.result==='miss'?'○':s.result==='sunk'?'◆':'×'}`).join('  ')||'No shots fired';
+  return `<section class="card" style="--accent:${m.color}"><div class="card-head"><div class="index">0${i+1} / ${i===0?'board':i===1?'belief':'opponent'}</div><h2>${m.title}</h2><div class="description">${m.sub}</div><div class="stats"><div class="stat"><strong>${f?.shots??'—'}</strong>shots taken</div><div class="stat"><strong>${i===0?(f?Intl.NumberFormat('en',{notation:'compact'}).format(f.states):'—'):(f?.support??'—')}</strong>${i===0?'table states':'possible layouts'}</div></div></div><div class="board-wrap"><div class="board">${board}</div></div><div class="card-foot"><div class="decision">${decision}</div><div class="detail">${m.detail}${ties>1?` ${ties} actions tied for highest Q.`:''}</div><div class="history">${history}</div></div></section>`;
+ }).join('');controls();
+}
+async function api(path,body){const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await response.json();if(!response.ok)throw Error(data.error||'Request failed');return data;}
+async function newGame(){stop();busy=true;controls();message('Preparing a frozen-policy replay from the loaded GitHub agents…');try{game=await api('/api/game',{layout:Number($('layout').value),seed:Number($('seed').value)});round=0;message(`Layout ${game.layout} / 263 · policy seed ${game.seed} · Q values shown before each next shot.`);}catch(e){message(e.message,true);}finally{busy=false;render();}}
+$('load').onclick=async()=>{stop();busy=true;controls();message('Loading checkpoint files into memory…');try{const data=await api('/api/models',{raw:$('raw').value,belief:$('belief').value,opponent:$('opponent').value,historical:$('historical').checked});loaded=true;game=null;$('badge').textContent='3 frozen models loaded';$('setup').open=false;methods[0].detail=$('historical').checked?'Historical branch reader: random greedy ties and saved initial value.':'Current main policy: lowest-cell greedy ties; untried Q = −legal cells.';message('Loaded: '+data.models.join(' · '));}catch(e){message(e.message,true);}finally{busy=false;render();}if(loaded&&!game)await newGame();};
+function advance(){if($('next').disabled)return;round++;render();if($('next').disabled)stop();}
+$('next').onclick=()=>{stop();advance();};$('back').onclick=()=>{stop();round=Math.max(0,round-1);render();};$('new').onclick=newGame;$('reveal').onchange=render;
+$('play').onclick=()=>{if(timer){stop();return;}timer=setInterval(advance,1100);$('play').textContent='Pause';};
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!['INPUT','BUTTON','SUMMARY'].includes(document.activeElement.tagName)){e.preventDefault();stop();advance();}});
+render();
+if(location.protocol==='file:'){message('Start demo.py, then open http://127.0.0.1:8765 to load local model files. This file view previews the interface.');}
+else fetch('/api/status').then(r=>r.json()).then(async s=>{loaded=s.loaded;if(loaded){$('badge').textContent='3 frozen models loaded';$('setup').open=false;$('historical').checked=s.historical;if(s.historical)methods[0].detail='Historical branch reader: random greedy ties and saved initial value.';await newGame();}controls();}).catch(e=>message(e.message,true));
+</script>
+</html>

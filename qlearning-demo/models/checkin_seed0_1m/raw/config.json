@@ -1,0 +1,50 @@
+{
+  "episodes": 1000000,
+  "seeds": [
+    0
+  ],
+  "alpha": null,
+  "gamma": 1.0,
+  "epsilon_start": 1.0,
+  "epsilon_end": 0.05,
+  "eval_every": 100000,
+  "protocol": "all",
+  "split_seed": 42,
+  "output": "/Users/chenziyang/Desktop/CS5100 final project/qlearning-demo/models/checkin_seed0_1m/raw",
+  "board": "MINI",
+  "provenance": {
+    "utc": "2026-12-09T23:59:10.565410+00:00",
+    "python": "3.14.7",
+    "platform": "macOS-26.6-arm64-arm-64bit-Mach-O",
+    "commit": null,
+    "dirty": null,
+    "source_sha256": {
+      "battleship/__init__.py": "34b17d8ba6950db296a008c45aa2559d3e5d28f03051ad3af143cc8b35c639ae",
+      "battleship/agents/__init__.py": "d761d6bc097dbff4e640699f579f47496825c04c3ff0118c4c061f898649e4c5",
+      "battleship/agents/base.py": "b93240b99a5caeca232c8de461276e2d4b517e7e8849a28c4b6ed698b1cf5896",
+      "battleship/agents/belief.py": "fdcd83f72e55382ebf66481a5a7fab94218e5cfcbdde45452ba2369811eb36e0",
+      "battleship/agents/belief_q.py": "a7248a841ee6e4b1e30a05c2271d9fd7360625e2bce19b4801a7b014f6560006",
+      "battleship/agents/hunt_target.py": "daf3206f3b327fd9aaf6c69a748533e0b733abd88a33ce536256d6cc1bc5f8ee",
+      "battleship/agents/opponent.py": "3ee20cc80935e7f26a06bfe5da9c9230cf1b646113a71c9454c8f3534857d87e",
+      "battleship/agents/probability.py": "13b220f3a2336b584797942d8f16454ba3be7f5dd3c7b273670fb74f85df7384",
+      "battleship/agents/random.py": "92816ac3e899a108b84333f41ac8eb2fd84cdfc4c769b7b887a209ee3f40974a",
+      "battleship/belief.py": "09d5c69c5ee673b71c47a22a335dda63ef5a8fda3743f911be857035d0856491",
+      "battleship/config.py": "cb5cf2f40bfcc99b9b7257d9f100ecd1ada2d1d00061358421f667d03d944c43",
+      "battleship/env.py": "3c7d96f51d9aa991ba8fa75adcb8c20f7154b572691a3bebb17225192c9abc41",
+      "battleship/layout.py": "df5d4082b41a138af105099f36d52de471de57fd241c2e8a0f7ca5beed1b0b07",
+      "battleship/opponent_belief_q/__init__.py": "011900d797778dcdd26f2068c32fcbee0c7916347dd62b97ee12e8f49cec3816",
+      "battleship/opponent_belief_q/agent.py": "72342a7b97a961a12cfe7f3fbb8eed06d8e15f2806f8340623bdef32d9395da0",
+      "battleship/opponent_belief_q/raw_q_checkpoint.py": "7bab3b104fa5cba258bbbb99038e703b75e4ca0cc3e26f89e173e61c260cdf43",
+      "battleship/opponent_belief_q/train.py": "08b3cf79a37e0cc6448ad64c95e522941385035c17b0cb5c41d8383b42523d46",
+      "battleship/opponents.py": "2b93ddafbddb42073b62176885adfef2ceb9ace83fabd50a08809e29c9e976b2",
+      "battleship/particles.py": "41f3f2e806db7c44213cd2b1264b3f61ac42f0ef0c86da4e50d0ca0cfcf4f4a8",
+      "battleship/planning.py": "2b112a4725b467c4bc80fcf4906531cb19b47230212100ed45e0b2214150f2dc",
+      "battleship/q_learning/Q_learning.py": "880fc5d5cd6a0e3c47dd5ff7f7a0e5983d7c7301f98b5ec4df43481262c7b5f4",
+      "battleship/q_learning/__init__.py": "baba875767947884a3b9f1faf9a40abf7b5cbb2fe99fb894b20de77e37aa0b75",
+      "battleship/q_learning/__main__.py": "0183a5912eac232bbd0fec671b817ab07e02b71a5c625551f9b64b92056f4da3",
+      "battleship/rollout.py": "ae2d8a02e5110ef02e8e95f36f9602b98793825a17cefd027e0f4a041c2f1b60",
+      "battleship/runner.py": "3008002a51cda6829584c411f78a6927c10e183ff0b3cb6d7877dbbf4f304d4a",
+      "battleship/tournament.py": "0dc1626e2c288ab5c75827a6a26bac66c4d11001f27f6e4c9d9f7f8a90824226"
+    }
+  }
+}

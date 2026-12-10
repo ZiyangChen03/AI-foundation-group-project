@@ -1,0 +1,44 @@
+{
+  "checks": "All 792 demo trajectories match the original runner shot for shot; legal completion; frozen table state counts and checkpoint hashes.",
+  "models": [
+    {
+      "method": "raw",
+      "seed": 0,
+      "layouts": 264,
+      "policy_seed": 0,
+      "mean_uniform": 10.590909090909092,
+      "mean_edges": 10.240280949219702,
+      "states": 2220971,
+      "worst": 15,
+      "sha256": "fc290146e0e9ddb2c2159cb069b3490d193e914f813172893c5278dec9bc8c26",
+      "note": "One tie-breaking seed per layout; sampled policy values, not exact random-tie expectations."
+    },
+    {
+      "method": "belief",
+      "seed": 0,
+      "layouts": 264,
+      "policy_seed": 0,
+      "mean_uniform": 8.931818181818182,
+      "mean_edges": 9.492684699019009,
+      "states": 320269,
+      "worst": 13,
+      "sha256": "17e6c1c776964450fa73e465289cbc881c6c6b2c69ac7cbca5037d3c1377db33",
+      "note": "One tie-breaking seed per layout; sampled policy values, not exact random-tie expectations.",
+      "exact_uniform": 8.931818181818182
+    },
+    {
+      "method": "opponent",
+      "seed": 0,
+      "layouts": 264,
+      "policy_seed": 0,
+      "mean_uniform": 9.522727272727273,
+      "mean_edges": 8.46740170548392,
+      "states": 295600,
+      "worst": 14,
+      "sha256": "8c4e292b8386300f04570101f78c9c86a515e5733e0e8214b7ef62a08cc83618",
+      "note": "One tie-breaking seed per layout; sampled policy values, not exact random-tie expectations.",
+      "exact_edges": 8.467401705483923
+    }
+  ],
+  "note": "Single training seed for the demo. Uniform Q and opponent Q train on different distributions; opponent history is additional training data."
+}
