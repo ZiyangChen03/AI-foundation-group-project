@@ -1,9 +1,11 @@
 """Start the game from the command line.
 
-    uv run battleship_4x4.py                         # title screen
-    uv run python -m battleship.ui --board classic   # 10 x 10 offered first
-    uv run battleship_4x4.py --hand                  # straight into Solo hunt
-    uv run battleship_4x4.py --agent belief          # straight into the AI Lab
+    uv run battleship                                # title screen
+    uv run battleship --board classic                # 10 x 10 offered first
+    uv run battleship --hand                         # straight into Solo hunt
+    uv run battleship --agent belief                 # straight into the AI Lab
+
+``uv run battleship_4x4.py`` (the old name) still works and takes the same options.
 
 The game itself lives in ``battleship/game/``. ``--agent`` takes the options of
 ``python -m battleship.watch`` (--show, --seed, --auto, ...).

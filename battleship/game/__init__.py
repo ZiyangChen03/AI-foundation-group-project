@@ -1,7 +1,7 @@
 """The Battleship game: title, mode select, player select, battle, results.
 
     uv run python -m battleship.game             # the full game
-    uv run battleship_4x4.py                     # the same
+    uv run battleship                            # the same (or the old battleship_4x4.py)
 
 Everything is drawn on one 960 x 720 canvas (``app.py``) by scenes:
 
@@ -36,7 +36,8 @@ def play(board: str | None = None, start: str = "title", agent: str | None = Non
     if board:
         app.settings.board = board
     if speed:
-        app.settings.speed = speed                  # for this run only: not saved
+        app.keep.setdefault("speed", app.settings.speed)    # for this run only: not saved
+        app.settings.speed = speed
     title = TitleScene(app, skip_intro=start != "title")
     if start == "title":
         app.run(title)

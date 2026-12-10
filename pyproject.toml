@@ -7,6 +7,9 @@ dependencies = [
     "pygame>=2.6.1",
 ]
 
+[project.scripts]
+battleship = "battleship.ui:main"      # `uv run battleship` starts the game
+
 [project.optional-dependencies]
 # Only the DQN agent (battleship/dqn) needs PyTorch: `uv sync --extra dqn`, or
 # `uv run --extra dqn ...`. (numpy is a main dependency too: the game builds its sounds with it.)

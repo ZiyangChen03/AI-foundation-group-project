@@ -10,10 +10,11 @@ This project uses [uv](https://docs.astral.sh/uv/) so everyone shares the same e
    - Windows: `winget install astral-sh.uv` (or `powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`)
 2. Clone the repo and run the game:
    ```bash
-   uv run battleship_4x4.py
+   uv run battleship
    ```
    uv will download Python 3.12, create `.venv/`, and install the locked dependencies automatically.
-   For the 10×10 board offered first: `uv run python -m battleship.ui --board classic`.
+   For the 10×10 board offered first: `uv run battleship --board classic`.
+   The old command, `uv run battleship_4x4.py`, still works and takes the same options.
 
    The game opens on a title screen with four modes:
 
@@ -33,11 +34,16 @@ This project uses [uv](https://docs.astral.sh/uv/) so everyone shares the same e
    its average shots and rank on that board, all taken from the project's results.
    Learned agents load their saved model while the VS screen plays; one that has not
    been trained, or cannot play on this board, is shown locked with the reason.
-   Esc pauses any game; F11 (or Alt+Enter) switches fullscreen, and the picture stays
-   sharp at any window size. Settings (sound, music, AI speed) are saved in `.cache/`.
-   The effects and the two music loops are synthesized when the game starts, so there
-   are no audio files. `--hand` goes straight to Solo hunt, `--agent NAME` straight to
-   the AI Lab, and `--mute` turns the sound off. The code is in `battleship/game/`.
+   Esc pauses any game. F11, Alt+Enter or the window's maximize button switches to
+   fullscreen, and the picture stays sharp at any window size. THEME (on the main menu
+   and in the pause menu) switches between three looks, each with its own frame, fonts
+   and sound: STANDARD (a ship's chart room), CYBER (a neon hacker terminal) and ARCADE
+   (a pixel-art cabinet). Settings (sound, music, AI speed) and the look are saved in
+   `.cache/`. The effects and the two music loops are synthesized when the game starts,
+   so there are no audio files; the bundled fonts in `battleship/game/fonts/` are under
+   the SIL Open Font License. `--hand` goes straight to Solo hunt, `--agent NAME`
+   straight to the AI Lab, and `--mute` turns the sound off. The code is in
+   `battleship/game/`.
 
 ### Evaluate agents and run tests
 
@@ -87,18 +93,18 @@ stays at 8.91. Design, verification and 10×10 results:
 Open the AI Lab on an agent, with its belief shown on the board:
 
 ```bash
-uv run battleship_4x4.py --agent belief      # or optimal, rollout, density, hunt, random
-uv run battleship_4x4.py --agent optimal --show q   # Q* (expected shots left) on each square,
-                                                    # one shot per Space (--auto: play on)
-uv run battleship_4x4.py --agent infogain --show i  # information gain (bits) on each square
-uv run battleship_4x4.py --board classic --agent belief   # the same on 10×10
-uv run scripts/show_q_values.py --play 12    # the same numbers in the terminal, move by move
-uv run scripts/verify_belief.py              # checks for the POMDP agent (~5 min)
+uv run battleship --agent belief                  # or optimal, rollout, density, hunt, random
+uv run battleship --agent optimal --show q        # Q* (expected shots left) on each square,
+                                                  # one shot per Space (--auto: play on)
+uv run battleship --agent infogain --show i       # information gain (bits) on each square
+uv run battleship --board classic --agent belief  # the same on 10×10
+uv run scripts/show_q_values.py --play 12         # the same numbers in the terminal, move by move
+uv run scripts/verify_belief.py                   # checks for the POMDP agent (~5 min)
 ```
 
-Keys while watching: `Space` one shot, `A` pause / play, `Q` Q* (expected shots
-left) on each square, `I` information gain in bits, `H` show the hidden ships,
-`N` new game, `M` start menu, `Esc` quit.
+Keys in the AI Lab: `Space` one shot, `A` auto play / stop, `1`–`4` the view (heat
+map, learned values, exact Q* = expected shots left, information gain in bits),
+`H` show the hidden ships, `N` new board, `Esc` pause.
 
 The optimal and rollout agents solve the 4×4 belief-state MDP on their first move
 (about 10 s). The game client saves that solved table in `.cache/planner/` (ignored
