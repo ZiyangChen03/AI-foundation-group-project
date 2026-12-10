@@ -47,7 +47,12 @@ def test_models_without_a_saved_file_are_offered_greyed_out(tmp_path, monkeypatc
 
 def test_the_q_tables_kept_in_git_play_with_no_training_of_your_own(tmp_path, monkeypatch):
     monkeypatch.setattr(models, "BELIEF_Q_DIR", tmp_path)     # a fresh clone: no results/belief_q
+    monkeypatch.setattr(models, "Q_TABLE_DIR", tmp_path)      # ... and no q_learning/artifacts
     found = {c.key: c for c in models.choices(MINI)}
+    raw = [key for key in found if key.startswith("q:rerun_")]
+    assert raw == ["q:rerun_1k", "q:rerun_10k", "q:rerun_100k", "q:rerun_1m"]
+    assert all(found[key].available for key in raw) and "q:board" not in found
+    assert found["q:rerun_1m"].shots == pytest.approx(10.5909, abs=1e-4) and found["q:rerun_1m"].slow
     assert found["q:belief"].available and found["q:belief"].shots == pytest.approx(8.9318)
     assert found["q:opponent"].available
     assert "q:opponent" not in {c.key for c in models.choices(CLASSIC)}       # 4 x 4 only

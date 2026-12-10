@@ -10,9 +10,10 @@ so a model is offered only once it has been trained:
     opponent Q    (only the saved model below)              python -m battleship.opponent_belief_q.train
     10 x 10 Q     results/q_10x10/*.json.gz                 scripts/train_q_10x10.py
 
-Two trained 4 x 4 Q-tables are kept in git, in results/q_models/, so everyone can
-play them without training: belief Q (used when results/belief_q has none of your
-own) and opponent belief Q. See results/q_models/README.md for where they come from.
+Trained 4 x 4 Q-tables are kept in git, in results/q_models/, so everyone can play
+them without training: the four raw-board Q-tables and belief Q (each used when you
+have none of your own, in the folders above) and opponent belief Q. See
+results/q_models/README.md for where they come from.
 
 ``choices(config)`` lists them for one board. A choice that cannot play there
 says why in ``problem``; the menu shows it greyed out instead of hiding it.
@@ -161,7 +162,9 @@ def _q_tables(config: GameConfig) -> list[Choice]:
     g = Q_LEARNING
     out = []
     if config == MINI:
-        for folder in sorted(Q_TABLE_DIR.glob("rerun_*"), key=_budget):
+        own = [f for f in Q_TABLE_DIR.glob("rerun_*") if (f / "seed_0.json.gz").exists()]
+        folders = own or list((Q_MODELS_DIR / "q_table").glob("rerun_*"))   # your training first
+        for folder in sorted(folders, key=_budget):
             path = folder / "seed_0.json.gz"
             if path.exists():
                 budget = folder.name.removeprefix("rerun_").replace("m", "M")

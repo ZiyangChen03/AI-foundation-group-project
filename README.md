@@ -12,7 +12,9 @@ This project uses [uv](https://docs.astral.sh/uv/) so everyone shares the same e
    ```bash
    uv run battleship
    ```
-   uv will download Python 3.12, create `.venv/`, and install the locked dependencies automatically.
+   uv will download Python 3.12, create `.venv/`, and install the locked dependencies
+   automatically, PyTorch included (a download of about 120 MB, the first time only), so every player
+   is ready, DQNs too. If you pulled an older version, run `uv sync` once after `git pull`.
    For the 10×10 board offered first: `uv run battleship --board classic`.
    The old command, `uv run battleship_4x4.py`, still works and takes the same options.
 
@@ -34,9 +36,10 @@ This project uses [uv](https://docs.astral.sh/uv/) so everyone shares the same e
    its average shots and rank on that board, all taken from the project's results.
    Learned agents load their saved model while the VS screen plays; one that has not
    been trained, or cannot play on this board, is shown locked with the reason.
-   Two trained 4×4 Q-tables come with the repo in `results/q_models/`, so they play
-   without any training: belief-state Q and opponent belief Q (trained against a
-   player who hides ships near the edges).
+   The trained 4×4 Q-tables come with the repo in `results/q_models/`, so they play
+   without any training: the raw-board Q-tables (1k to 1M training games),
+   belief-state Q and opponent belief Q (trained against a player who hides ships
+   near the edges).
    Esc pauses any game. F11, Alt+Enter or the window's maximize button switches to
    fullscreen, and the picture stays sharp at any window size. THEME (on the main menu
    and in the pause menu) switches between three looks, each with its own frame, fonts
@@ -109,7 +112,7 @@ Keys in the AI Lab: `Space` one shot, `A` auto play / stop, `1`–`4` the view (
 map, learned values, exact Q* = expected shots left, information gain in bits),
 `H` show the hidden ships, `N` new board, `Esc` pause.
 
-For a DQN (pick one in the AI Lab of `uv run --extra dqn battleship`, including the
+For a DQN (pick one in the AI Lab of `uv run battleship`, including the
 2×2 window models), `2` shows the network's own live estimate on every square:
 −Q(s, a), the shots it expects to still need if it fires there. `S` opens the inside
 of the network on the current board: the input planes, the feature maps of every
@@ -185,8 +188,8 @@ Design and results: [docs/design_dqn.md](docs/design_dqn.md). Beginner tutorial:
 [report/dqn_report.pdf](report/dqn_report.pdf).
 
 The existing PDF predates the corrections in #20 and has not been rebuilt here.
-Use the design document for the corrected 4×4 numbers. PyTorch is an optional
-extra; non-DQN code does not require it.
+Use the design document for the corrected 4×4 numbers. PyTorch installs with the
+project (the `--extra dqn` in the commands here is no longer needed, but still works).
 
 #### Smaller windows on 4×4
 
