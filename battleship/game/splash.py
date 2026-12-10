@@ -10,13 +10,12 @@ from .. import planning
 from .. import theme as t
 from ..agents.belief import _exact_is_practical
 from ..env import BattleshipEnv
-from . import fx, roster
+from . import fx, gfx, roster
 from . import widgets as w
 from .app import Loader, Scene
-from .emblems import FAMILY_COLORS, emblem
+from .emblems import emblem, family_color
 from .session import intent
 
-LEFT_TINT, RIGHT_TINT = (58, 42, 16), (16, 48, 60)
 SOLVERS = ("optimal", "rollout")
 
 
@@ -44,6 +43,7 @@ def build_agents(board: str, picks) -> list:
 
 class VersusSplash(Scene):
     music = "battle"
+    MODE, LABEL = "ALL HANDS", "LINK ESTABLISHED  //  ENGAGE"
     MIN_TIME = 2.7
 
     def __init__(self, app, session):
@@ -87,7 +87,7 @@ class VersusSplash(Scene):
             self.go()
 
     def draw(self, surf) -> None:
-        surf.fill("#081118")
+        surf.fill(t.DEEP)
         k = fx.ease_out(fx.progress(self.t, 0, .4))
         self.draw_halves(surf, k)
         self.draw_streaks(surf)
@@ -104,13 +104,13 @@ class VersusSplash(Scene):
         left = [(-shift, 0), (mid + slant - shift, 0), (mid - slant - shift, w.H), (-shift, w.H)]
         right = [(mid + slant + shift, 0), (w.W + shift, 0), (w.W + shift, w.H),
                  (mid - slant + shift, w.H)]
-        pygame.draw.polygon(surf, LEFT_TINT, left)
-        pygame.draw.polygon(surf, RIGHT_TINT, right)
+        gfx.draw.polygon(surf, t.LEFT_TINT, left)
+        gfx.draw.polygon(surf, t.RIGHT_TINT, right)
         if k >= 1:
-            pygame.draw.line(surf, t.ACCENT, (mid + slant, 0), (mid - slant, w.H), 3)
+            gfx.draw.line(surf, t.ACCENT, (mid + slant, 0), (mid - slant, w.H), 3)
 
     def draw_streaks(self, surf) -> None:
-        layer = pygame.Surface((w.W, w.H), pygame.SRCALPHA)
+        layer = gfx.scratch((w.W, w.H))
         for i in range(18):
             seed = (i * 7919) % 97 / 97
             y = 40 + (i * 37) % (w.H - 80)
@@ -120,8 +120,8 @@ class VersusSplash(Scene):
             side = -1 if i % 2 else 1
             if side < 0:
                 x = w.W - x
-            color = (227, 163, 59, 40) if side > 0 else (124, 196, 216, 40)
-            pygame.draw.line(layer, color, (x, y), (x - side * length, y), 2)
+            color = (*t.rgb(t.ACCENT), 40) if side > 0 else (*t.rgb(t.P2), 40)
+            gfx.draw.line(layer, color, (x, y), (x - side * length, y), 2)
         surf.blit(layer, (0, 0))
 
     def draw_side(self, surf, seat) -> None:
@@ -140,10 +140,10 @@ class VersusSplash(Scene):
         badge = emblem(f.mark, f.family, 220, f.letter)
         surf.blit(badge, badge.get_rect(center=(cx, 290 + bob)))
         name = w.spaced(f.name, 46 if len(f.name) <= 8 else 36, t.TEXT, spacing=.08)
-        shadow = w.spaced(f.name, 46 if len(f.name) <= 8 else 36, "#05090c", spacing=.08)
+        shadow = w.spaced(f.name, 46 if len(f.name) <= 8 else 36, t.SHADOW, spacing=.08)
         w.blit_at(surf, shadow, "midtop", (cx + 3, 433))
         w.blit_at(surf, name, "midtop", (cx, 430))
-        w.chip(surf, (cx, 494), f.kind, FAMILY_COLORS[f.family], anchor="midtop")
+        w.chip(surf, (cx, 494), f.kind, family_color(f.family), anchor="midtop")
         if f.shots is not None:
             shots = f"{f.shots:.1f}" if f.shots >= 20 else f"{f.shots:.2f}"
             t.text(surf, f"AVG {shots} SHOTS  ·  RANK {f.rank}/{f.of}", (cx, 536), t.MUTED, 13,
@@ -158,10 +158,10 @@ class VersusSplash(Scene):
         scale = fx.lerp(3.2, 1.0, fx.ease_out(k))
         alpha = round(255 * fx.clamp(k * 2))
         word = w.spaced("VS", 96, t.ACCENT, spacing=.02)
-        dark = w.spaced("VS", 96, "#1a1206", spacing=.02)
+        dark = w.spaced("VS", 96, t.ON_ACCENT, spacing=.02)
         size = (round(word.get_width() * scale), round(word.get_height() * scale))
         for image, off in ((dark, 5), (word, 0)):
-            img = pygame.transform.smoothscale(image, size)
+            img = gfx.transform.smoothscale(image, size)
             img.set_alpha(alpha)
             surf.blit(img, img.get_rect(center=(w.W // 2 + off, 300 + off)))
 

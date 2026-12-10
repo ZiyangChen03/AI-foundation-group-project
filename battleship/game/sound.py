@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import math
 import random
-from array import array
 
 import numpy as np
 import pygame
@@ -160,49 +159,98 @@ def _music():
     return out
 
 
+def bank(theme: str):
+    """The effects and loops of one look: (effects, loops) as float samples."""
+    if theme == "retro":
+        from . import sound_retro
+        return sound_retro.recipes(), sound_retro.music()
+    if theme == "cyber":
+        from . import sound_cyber
+        return sound_cyber.recipes(), sound_cyber.music()
+    return _recipes(), _music()
+
+
 class Sound:
     """The effects, ready to play. ``enabled=False`` keeps it silent; the
-    samples are only synthesized the first time a sound plays."""
+    samples are synthesized in the background the first time they are needed.
+    Each look has its own set (``bank``); switching builds the new one while
+    the old one keeps playing."""
 
-    def __init__(self, enabled: bool = True, music: bool = True):
+    def __init__(self, enabled: bool = True, music: bool = True, theme: str = "default"):
         self.enabled = enabled
         self.music_on = music
+        self.theme = theme
         self.sounds: dict[str, pygame.mixer.Sound] = {}
         self.loops: dict[str, pygame.mixer.Sound] = {}
+        self.banks: dict[str, tuple[dict, dict]] = {}
         self.playing: str | None = None            # the music loop on now
         self.channel = None
         self.ready = False
         self.failed = False
+        self.level = 0.0                           # how loud the last effect was, fading
         self._building = None
+        self._fresh: str | None = None             # a bank whose music is ready to start
 
     def warm(self) -> None:
         """Synthesize the samples in the background, so the first effect does not stall a frame."""
-        if self.enabled and not self.ready and self._building is None:
+        busy = self._building is not None and self._building.is_alive()
+        if self.enabled and not self.ready and not self.failed and not busy:
             import threading
-            self._building = threading.Thread(target=self._build, daemon=True)
+            self._building = threading.Thread(target=self._build, args=(self.theme,), daemon=True)
             self._building.start()
 
-    def _build(self) -> None:
+    def set_theme(self, theme: str) -> None:
+        """Use another look's sounds (built now if they are new)."""
+        if theme == self.theme:
+            return
+        self.theme = theme
+        if theme in self.banks:
+            self._swap(theme)
+            return
+        self.ready = False                         # built now, or by warm() once sound is on
+        if self.enabled and not self.failed:
+            import threading
+            self._building = threading.Thread(target=self._build, args=(theme,), daemon=True)
+            self._building.start()
+
+    def _swap(self, theme: str) -> None:
+        self.sounds, self.loops = self.banks[theme]
+        playing, self.playing = self.playing, None
+        self.music(playing)                         # the same screen's loop, in the new style
+
+    def _build(self, theme: str) -> None:
         try:
             if not pygame.mixer.get_init():
                 pygame.mixer.init(RATE, -16, 2, 512)
             freq, _size, channels = pygame.mixer.get_init()
             repeat = max(1, round(freq / RATE))       # the mixer may run at 44.1 kHz
-            for name, samples in _recipes().items():
-                data = array("h", (max(-32767, min(32767, int(v * 32767))) for v in samples
-                                   for _ in range(repeat * channels)))
-                self.sounds[name] = pygame.mixer.Sound(buffer=data.tobytes())
+            effects, loops = bank(theme)
+            sounds = {}
+            for name, samples in effects.items():
+                data = np.repeat(np.clip(np.asarray(samples, dtype=np.float64) * 32767, -32767, 32767)
+                                 .astype(np.int16), repeat * channels)
+                sounds[name] = pygame.mixer.Sound(buffer=data.tobytes())
             pygame.mixer.set_reserved(2)              # two channels for music, to crossfade
-            self.ready = True                         # effects first; music takes a moment more
-            for name, samples in _music().items():
+            built = {}
+            self.banks[theme] = (sounds, built)
+            if theme == self.theme:
+                self.sounds, self.loops = sounds, built
+                self.ready = True                     # effects first; music takes a moment more
+            for name, samples in loops.items():
                 data = np.repeat(np.clip(samples * 32767, -32767, 32767).astype(np.int16),
                                  repeat * channels)
-                self.loops[name] = pygame.mixer.Sound(buffer=data.tobytes())
+                built[name] = pygame.mixer.Sound(buffer=data.tobytes())
+            if theme == self.theme and self.sounds is sounds:
+                self._fresh = theme                   # music() starts it, on the main thread
         except (pygame.error, OSError):        # no audio device: play silently
             self.sounds, self.failed = {}, True
 
     def music(self, name: str | None) -> None:
         """Crossfade to the loop ``name`` (None: silence). Cheap to call every frame."""
+        fresh, self._fresh = self._fresh, None
+        if fresh is not None and fresh == self.theme and fresh in self.banks:
+            self.sounds, self.loops = self.banks[fresh]
+            self.playing = None                    # the same screen's loop, in the new style
         if not (self.enabled and self.music_on) or self.failed:
             name = None
         if name == self.playing or (name is not None and name not in self.loops):
@@ -221,11 +269,11 @@ class Sound:
         self.playing = name
 
     def play(self, name: str, volume: float = 1.0) -> None:
+        self.level = max(self.level, min(1.0, volume))
         if not self.enabled or self.failed:
             return
         if not self.ready:
-            if self._building is None:
-                self.warm()
+            self.warm()
             return                              # still synthesizing: skip this one
         if name in self.sounds:
             sound = self.sounds[name]

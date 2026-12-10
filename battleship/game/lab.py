@@ -17,18 +17,16 @@ from ..analysis import Study
 from ..art import BoardArt
 from ..config import label
 from ..env import Result
-from . import fx, roster
+from . import fx, gfx, roster
 from . import widgets as w
 from .app import Loader, Scene
 from .battle import Popups, impact_fx
-from .emblems import FAMILY_COLORS, emblem
+from .emblems import emblem, family_color
 from .splash import build_agents
 
 ORDER = ("p", "v", "q", "i")
 VIEW_NAMES = {"p": "HEAT MAP", "v": "LEARNED", "q": "EXACT Q*", "i": "INFO GAIN"}
 VIEW_KEYS = {pygame.K_1: "p", pygame.K_2: "v", pygame.K_3: "q", pygame.K_4: "i"}
-GOOD = "#a9c48e"                      # sage: an optimal shot
-LAVENDER = (196, 178, 255)
 PLANNER_NAMES = {"optimal": "OPTIMAL", "greedy": "BELIEF", "infogain": "INFO GAIN"}
 
 
@@ -49,6 +47,7 @@ def view_line(study: Study) -> str:
 
 
 class LabScene(Scene):
+    MODE, LABEL = "ANALYSIS", "AI LAB  //  INSIDE THE MODEL"
     GRID = 452
     PANEL_X, PANEL_W = 568, 348
 
@@ -148,6 +147,8 @@ class LabScene(Scene):
         self.run(lambda: self.study.set_view(view), "view")
 
     def finish(self) -> None:
+        if self.busy is not None:                    # a step may still be filling the tables
+            self.busy.wait(10)
         if self.study is not None:
             self.study.finish()
 
@@ -224,7 +225,7 @@ class LabScene(Scene):
         overlay = {}
         if not study.done:
             values = study.values()
-            rgb = LAVENDER if study.view == "i" else t.HEAT
+            rgb = t.INFO if study.view == "i" else t.HEAT
             small = self.config.size > 6
             for c, k in study.strengths().items():
                 words = None if small and study.view != "p" else self.fmt(values[c])
@@ -239,7 +240,8 @@ class LabScene(Scene):
         if not study.done and study.target is not None:      # the aim, breathing
             pulse = .5 + .5 * math.sin(self.t * 5)
             cell = self.art.cells[study.target].inflate(round(4 * pulse), round(4 * pulse))
-            pygame.draw.rect(surf, t.ACCENT, cell, 1, border_radius=2)
+            gfx.draw.rect(surf, t.SHADOW, cell.inflate(2, 2), 3, border_radius=3)   # shows on bright heat
+            gfx.draw.rect(surf, t.ACCENT, cell, 1, border_radius=2)
             self.art.draw_target(surf, study.target)
             best = study.others().get("optimal", [])
             if study.view in ("q", "v") and best and study.target not in best:
@@ -266,8 +268,8 @@ class LabScene(Scene):
         if box.top < self.art.rect.top:                    # keep the column letters clear
             box.midtop = (cell.centerx, cell.bottom + 4)
         box.clamp_ip(surf.get_rect())
-        pygame.draw.rect(surf, "#0b141a", box, border_radius=t.RADIUS_SM)
-        pygame.draw.rect(surf, t.ACCENT, box, 1, border_radius=t.RADIUS_SM)
+        gfx.draw.rect(surf, t.TOOLTIP, box, border_radius=t.RADIUS_SM)
+        gfx.draw.rect(surf, t.ACCENT, box, 1, border_radius=t.RADIUS_SM)
         surf.blit(img, img.get_rect(center=box.center))
 
     def draw_panel(self, surf) -> None:
@@ -276,7 +278,7 @@ class LabScene(Scene):
         f = self.player
         surf.blit(emblem(f.mark, f.family, 64, f.letter), (x, y))
         w.blit_at(surf, w.spaced(f.name, 24, t.TEXT, spacing=.08), "topleft", (x + 80, y + 4))
-        w.chip(surf, (x + 80, y + 40), f.kind, FAMILY_COLORS[f.family])
+        w.chip(surf, (x + 80, y + 40), f.kind, family_color(f.family))
         study = self.study
         self.draw_next_shot(surf, study, x, 236, width)
         self.draw_segments(surf, study)
@@ -296,7 +298,7 @@ class LabScene(Scene):
             y += 20
             strengths = study.strengths()
             top = max(strengths.values(), default=1) or 1
-            color = LAVENDER if study.view == "i" else t.ACCENT
+            color = t.INFO if study.view == "i" else t.ACCENT
             for c, v in ranked:
                 mine = c == study.target
                 t.text(surf, label(c, self.config), (x, y + 9), t.ACCENT if mine else t.TEXT, 14,
@@ -320,19 +322,24 @@ class LabScene(Scene):
             return
         k = fx.ease_out_back(fx.clamp((self.t - self.verdict_at) / .3), 1.4)
         size = max(10, round(34 * (.6 + .4 * k)))
-        rect = t.text(surf, label(study.target, self.config), (x, y + 14 + (34 - size) // 2),
+        rect = t.text(surf, label(study.target, self.config), (x, y + 17 + (34 - size) // 2),
                       t.ACCENT, size, True)
-        values = study.values()
-        if study.target in values:
-            t.text(surf, f"{self.fmt(values[study.target])}{self.unit()}", (rect.right + 14, y + 30),
-                   t.TEXT, 16, True)
+        right = x + width                                    # the value stops short of the chip
         verdict = study.verdict()
         if verdict is not None:
             if verdict[0] == "optimal":
-                words, color = "OPTIMAL MOVE", GOOD
+                words, color = "OPTIMAL MOVE", t.GOOD
             else:
                 words, color = f"+{verdict[1]:.2f} SHOTS VS BEST", t.WARN
-            w.chip(surf, (x + width, y + 26), words, color, anchor="topright")
+            right = w.chip(surf, (x + width, y + 26), words, color, anchor="topright").left - 10
+        values = study.values()
+        if study.target in values:
+            words = f"{self.fmt(values[study.target])}{self.unit()}"
+            f = t.font(16, True)
+            if rect.right + 14 + f.size(words)[0] > right:    # wide letters: drop the unit
+                words = self.fmt(values[study.target])
+            if rect.right + 14 + f.size(words)[0] <= right:
+                t.text(surf, words, (rect.right + 14, y + 30), t.TEXT, 16, True)
 
     def draw_compare(self, surf, study, x, y, width) -> None:
         lines = []
@@ -346,8 +353,10 @@ class LabScene(Scene):
             if target not in cells and cells:
                 names = ", ".join(label(c, self.config) for c in sorted(cells)[:3])
                 lines.append((f"{PLANNER_NAMES[key]} would fire {names}", w.P2))
-        for words, color in lines[:3]:
-            t.text(surf, words, (x, y), color, 13, True, width=width)
+        f = t.font(13, True)
+        rows = [(row, color) for words, color in lines[:3] for row in w.wrap(words, f, width)]
+        for words, color in rows[:4]:                        # wrapped, never cut off
+            t.text(surf, words, (x, y), color, 13, True)
             y += 20
 
     def draw_segments(self, surf, study) -> None:
@@ -356,13 +365,18 @@ class LabScene(Scene):
             able = view in views
             on = able and study.view == view
             if on:
-                pygame.draw.rect(surf, t.ACCENT, rect, border_radius=t.RADIUS_SM)
+                gfx.draw.rect(surf, t.ACCENT, rect, border_radius=t.RADIUS_SM)
             else:
-                pygame.draw.rect(surf, t.SURFACE, rect, border_radius=t.RADIUS_SM)
-                pygame.draw.rect(surf, t.BORDER, rect, 1, border_radius=t.RADIUS_SM)
+                gfx.draw.rect(surf, t.SURFACE, rect, border_radius=t.RADIUS_SM)
+                gfx.draw.rect(surf, t.BORDER, rect, 1, border_radius=t.RADIUS_SM)
             color = t.ON_ACCENT if on else (t.TEXT if able else t.FAINT)
-            w.blit_at(surf, w.spaced(VIEW_NAMES[view], 10, color, spacing=.14), "center",
-                      rect.center)
+            name = VIEW_NAMES[view]
+            label = w.spaced(name, 10, color, spacing=.14)
+            if label.get_width() > rect.w - 8:              # wide letters (the arcade look)
+                label = w.spaced(name, 10, color, spacing=0)
+            if label.get_width() > rect.w - 8:
+                label = w.spaced(name.split()[0], 10, color, spacing=0)
+            w.blit_at(surf, label, "center", rect.center)
 
     def draw_busy(self, surf) -> None:
         kinds = {"load": "LOADING THE AI", "view": "WORKING IT OUT", "new": "NEW BOARD",
@@ -373,17 +387,17 @@ class LabScene(Scene):
         if not words:
             return
         rect = self.art.rect
-        veil = pygame.Surface(rect.size, pygame.SRCALPHA)
-        veil.fill((6, 12, 17, 170))
+        veil = gfx.Surface(rect.size, pygame.SRCALPHA)
+        veil.fill((*t.rgb(t.VEIL), 170))
         surf.blit(veil, rect.topleft)
         cx, cy = rect.center
         for k in range(3):
             phase = (self.t * 1.2 + k / 3) % 1
             r = round(10 + 60 * phase)
-            ring = pygame.Surface((r * 2 + 4, r * 2 + 4), pygame.SRCALPHA)
-            pygame.draw.circle(ring, (227, 163, 59, round(200 * (1 - phase))), (r + 2, r + 2), r, 2)
+            ring = gfx.Surface((r * 2 + 4, r * 2 + 4), pygame.SRCALPHA)
+            gfx.draw.circle(ring, (*t.rgb(t.ACCENT), round(200 * (1 - phase))), (r + 2, r + 2), r, 2)
             surf.blit(ring, (cx - r - 2, cy - 30 - r - 2))
         a = self.t * 4
-        pygame.draw.line(surf, t.ACCENT, (cx, cy - 30),
+        gfx.draw.line(surf, t.ACCENT, (cx, cy - 30),
                          (cx + 40 * math.cos(a), cy - 30 + 40 * math.sin(a)), 2)
         w.blit_at(surf, w.spaced(words, 13, t.TEXT, spacing=.22), "center", (cx, cy + 60))

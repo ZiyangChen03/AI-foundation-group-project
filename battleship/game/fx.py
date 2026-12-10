@@ -11,6 +11,8 @@ import random
 
 import pygame
 
+from . import gfx
+
 
 def clamp(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
     return lo if x < lo else hi if x > hi else x
@@ -101,15 +103,15 @@ class Particles:
                 continue
             k = age / life
             r = max(2, round(radius * ease_out(k)))
-            layer = pygame.Surface((r * 2 + 4, r * 2 + 4), pygame.SRCALPHA)
-            pygame.draw.circle(layer, (color.r, color.g, color.b, round(220 * (1 - k) ** 1.5)),
+            layer = gfx.Surface((r * 2 + 4, r * 2 + 4), pygame.SRCALPHA)
+            gfx.draw.circle(layer, (color.r, color.g, color.b, round(220 * (1 - k) ** 1.5)),
                                (r + 2, r + 2), r, width)
             surf.blit(layer, (x + ox - r - 2, y + oy - r - 2))
         for x, y, _, _, left, life, color, size, _, _ in self.items:
             k = left / life
             r = max(1, round(size * (.4 + .6 * k)))
-            dot = pygame.Surface((r * 2 + 2, r * 2 + 2), pygame.SRCALPHA)
-            pygame.draw.circle(dot, (color.r, color.g, color.b, round(255 * min(1, k * 1.4))),
+            dot = gfx.Surface((r * 2 + 2, r * 2 + 2), pygame.SRCALPHA)
+            gfx.draw.circle(dot, (color.r, color.g, color.b, round(255 * min(1, k * 1.4))),
                                (r + 1, r + 1), r)
             surf.blit(dot, (x + ox - r - 1, y + oy - r - 1))
 

@@ -9,7 +9,7 @@ import pygame
 from .. import theme as t
 from ..art import BoardArt
 from ..env import BattleshipEnv, CellState, Result
-from . import fx, roster
+from . import fx, gfx, roster
 from . import widgets as w
 from .app import Loader, Scene
 from .emblems import emblem
@@ -41,7 +41,7 @@ class Popups:
             scale = 1.0 + .6 * (1 - fx.ease_out(fx.clamp(age / .18)))
             alpha = round(255 * (1 - fx.clamp((k - .7) / .3)))
             img = w.spaced(words, round(size * scale), color, spacing=.1)
-            back = w.spaced(words, round(size * scale), "#05090c", spacing=.1)
+            back = w.spaced(words, round(size * scale), t.SHADOW, spacing=.1)
             dy = -26 * fx.ease_out(k)
             half = img.get_width() // 2 + 12
             x = min(max(x, half), w.W - half)            # keep the words on screen
@@ -53,30 +53,31 @@ def impact_fx(particles, popups, shake, sound, center, result, sunk_length, pitc
     """Splash for a miss, fire for a hit, a big blast and a banner for a sinking."""
     if result is Result.MISS:
         sound.play("splash", .8)
-        particles.ring(center, (200, 228, 240), pitch * .55, .7)
-        particles.ring(center, (150, 196, 220), pitch * .35, .9, delay=.12)
-        particles.burst(center, (200, 228, 240), 18, (60, 200), (.3, .7), (1.5, 3.5), gravity=520)
-        particles.burst(center, (120, 170, 200), 10, (20, 80), (.4, .8), (2, 4), gravity=60)
+        particles.ring(center, t.SPLASH, pitch * .55, .7)
+        particles.ring(center, t.SPLASH_MID, pitch * .35, .9, delay=.12)
+        particles.burst(center, t.SPLASH, 18, (60, 200), (.3, .7), (1.5, 3.5), gravity=520)
+        particles.burst(center, t.SPLASH_DEEP, 10, (20, 80), (.4, .8), (2, 4), gravity=60)
         return
     big = result is Result.SUNK
     sound.play("sunk" if big else "boom", 1.0 if big else .8)
     shake.kick(14 if big else 6)
-    particles.burst(center, (255, 190, 80), 34 if big else 20, (80, 320 if big else 240),
+    particles.burst(center, t.FIRE, 34 if big else 20, (80, 320 if big else 240),
                     (.3, .9), (2, 4.5), gravity=260)
-    particles.burst(center, (216, 67, 47), 16 if big else 8, (40, 160), (.4, 1.0), (2, 5),
+    particles.burst(center, t.EMBER, 16 if big else 8, (40, 160), (.4, 1.0), (2, 5),
                     gravity=200)
-    particles.burst(center, (90, 96, 102), 10 if big else 5, (10, 50), (.8, 1.4), (4, 8),
+    particles.burst(center, t.SMOKE, 10 if big else 5, (10, 50), (.8, 1.4), (4, 8),
                     gravity=-40, drag=1.5)
-    particles.ring(center, (255, 190, 80), pitch * (1.3 if big else .6), .45, width=3)
+    particles.ring(center, t.FIRE, pitch * (1.3 if big else .6), .45, width=3)
     if big:
-        particles.ring(center, (255, 120, 70), pitch * 2.2, .8, width=2, delay=.08)
-        popups.add(f"SUNK!  {SHIP_NAMES.get(sunk_length, '')}".strip(), center, "#ffd2c7", 30)
+        particles.ring(center, t.BLAST, pitch * 2.2, .8, width=2, delay=.08)
+        popups.add(f"SUNK!  {SHIP_NAMES.get(sunk_length, '')}".strip(), center, t.HIT_RIM, 30)
     elif pitch >= 60:
         popups.add("HIT", center, t.HIT_RIM, 22, .8)
 
 
 class BattleScene(Scene):
     music = "battle"
+    MODE = "BATTLE STATIONS"
     GRID, TOP = 368, 212
     LEFTS = (56, 536)
 
@@ -102,7 +103,16 @@ class BattleScene(Scene):
         self.reveal = False
         self.banner_at = 0.0
         self.end_at = None
+        self.log: list[str] = []           # recent shots, for the console's ticker
         self.begin_turn()
+
+    def status(self) -> dict:
+        board = "4×4 HARBOR" if self.session.board == "mini" else "10×10 OPEN SEA"
+        out = {"mode": self.MODE, "label": f"ENGAGEMENT  //  {board}",
+               "contacts": len(self.match.obs[0].remaining_ship_lengths)}
+        if self.log:
+            out["ticker"] = "  //  ".join(reversed(self.log))
+        return out
 
     @property
     def versus(self) -> bool:
@@ -134,6 +144,9 @@ class BattleScene(Scene):
             return
         art = self.arts[seat]
         self.fresh[seat] = (cell, self.t, fired.result is not Result.MISS)
+        n = self.config.size
+        where = f"{chr(65 + cell % n)}{cell // n + 1}"
+        self.log = (self.log + [f"{self.picks[seat].name} FIRES {where}: {fired.result.name}"])[-6:]
         impact_fx(self.particles, self.popups, self.app.shake, self.app.sound,
                   art.cells[cell].center, fired.result, fired.sunk_length, art.pitch)
         self.phase, self.phase_t = "after", 0.0
@@ -247,9 +260,10 @@ class BattleScene(Scene):
             else:
                 surf.blit(badge, (w.W - 36 - 60, 22))
                 x, anchor = w.W - 108, "topright"
-            w.blit_at(surf, w.spaced("PLAYER 1" if seat == 0 else "PLAYER 2", 10, color, spacing=.3),
-                      anchor, (x, 26))
-            w.blit_at(surf, w.spaced(f.name, 22, t.TEXT, spacing=.08), anchor, (x, 42))
+            tag = w.blit_at(surf, w.spaced("PLAYER 1" if seat == 0 else "PLAYER 2", 10, color,
+                                            spacing=.3), anchor, (x, 26))
+            w.blit_at(surf, w.spaced(f.name, 22, t.TEXT, spacing=.08), anchor,
+                      (x, max(42, tag.bottom + 6)))
             total = len(self.config.fleet)
             afloat = self.match.afloat(seat)
             pip_w = total * 20 - 4
@@ -286,10 +300,10 @@ class BattleScene(Scene):
         y = 128
         rect = img.get_rect(center=(w.W // 2, y))
         band = rect.inflate(44, 16)
-        layer = pygame.Surface(band.size, pygame.SRCALPHA)
-        layer.fill((10, 18, 24, round(200 * k)))
+        layer = gfx.Surface(band.size, pygame.SRCALPHA)
+        layer.fill((*t.rgb(t.BAND), round(200 * k)))
         surf.blit(layer, band.topleft)
-        pygame.draw.line(surf, color, (band.x, band.bottom), (band.x + round(band.w * k), band.bottom), 2)
+        gfx.draw.line(surf, color, (band.x, band.bottom), (band.x + round(band.w * k), band.bottom), 2)
         w.blit_at(surf, img, "center", (w.W // 2, y), round(255 * k))
 
     def board_label(self, seat: int) -> str:
@@ -344,7 +358,7 @@ class BattleScene(Scene):
                 continue
             image = ship_surface(len(cells), p)
             if len(cells) > 1 and cells[1] - cells[0] != 1:
-                image = pygame.transform.rotate(image, -90)
+                image = gfx.transform.rotate(image, -90)
             surf.blit(image, art.cells[cells[0]].topleft)
         art.draw_pegs(surf, obs.board, int(self.app.now * 1000))
 
@@ -357,17 +371,17 @@ class BattleScene(Scene):
         cx, cy = art.cells[cell].center
         k = fx.clamp(self.phase_t / FLIGHT)
         r = round(fx.lerp(art.pitch * .55, 3, k))
-        layer = pygame.Surface((w.W, w.H), pygame.SRCALPHA)
-        pygame.draw.circle(layer, (5, 10, 14, round(60 + 120 * k)), (cx, cy), max(2, r))
-        pygame.draw.circle(layer, (255, 230, 170, round(200 * k)), (cx, cy), max(2, r), 2)
+        layer = gfx.scratch((w.W, w.H))
+        gfx.draw.circle(layer, (*t.rgb(t.SHADE), round(60 + 120 * k)), (cx, cy), max(2, r))
+        gfx.draw.circle(layer, (*t.rgb(t.SHELL), round(200 * k)), (cx, cy), max(2, r), 2)
         sx = cx - (1 - k) * 90 * (1 if seat == 0 else -1)
         sy = cy - (1 - k) * 220
         for j in range(6):
             kk = max(0.0, k - j * .04)
             tx = cx - (1 - kk) * 90 * (1 if seat == 0 else -1)
             ty = cy - (1 - kk) * 220
-            pygame.draw.circle(layer, (255, 210, 140, 160 - j * 25), (round(tx), round(ty)), max(1, 4 - j // 2))
-        pygame.draw.circle(layer, (255, 245, 220, 255), (round(sx), round(sy)), 4)
+            gfx.draw.circle(layer, (*t.rgb(t.SHELL_TRAIL), 160 - j * 25), (round(tx), round(ty)), max(1, 4 - j // 2))
+        gfx.draw.circle(layer, (*t.rgb(t.SHELL_CORE), 255), (round(sx), round(sy)), 4)
         surf.blit(layer, (0, 0))
 
     def end_words(self):
@@ -384,18 +398,18 @@ class BattleScene(Scene):
         if age <= 0:
             return
         k = fx.ease_out(fx.clamp(age / .3))
-        veil = pygame.Surface((w.W, w.H), pygame.SRCALPHA)
-        veil.fill((6, 11, 15, round(150 * k)))
+        veil = gfx.scratch((w.W, w.H))
+        veil.fill((*t.rgb(t.SHADE), round(150 * k)))
         surf.blit(veil, (0, 0))
         words, color = self.end_words()
         band = pygame.Rect(0, 300, w.W, 120)
         band.w = round(w.W * k)
-        layer = pygame.Surface(band.size, pygame.SRCALPHA) if band.w else None
+        layer = gfx.Surface(band.size, pygame.SRCALPHA) if band.w else None
         if layer:
-            layer.fill((10, 18, 24, 235))
+            layer.fill((*t.rgb(t.BAND), 235))
             surf.blit(layer, band.topleft)
-            pygame.draw.line(surf, color, (0, band.y), (band.w, band.y), 3)
-            pygame.draw.line(surf, color, (w.W - band.w, band.bottom), (w.W, band.bottom), 3)
+            gfx.draw.line(surf, color, (0, band.y), (band.w, band.y), 3)
+            gfx.draw.line(surf, color, (w.W - band.w, band.bottom), (w.W, band.bottom), 3)
         scale = fx.lerp(1.8, 1.0, fx.ease_out(fx.clamp(age / .25)))
         img = w.spaced(words, round(64 * scale), color, spacing=.12)
         w.blit_at(surf, img, "center", (w.W // 2, 360), round(255 * k))
@@ -419,6 +433,7 @@ class BattleScene(Scene):
 
 class SoloScene(Scene):
     music = "battle"
+    MODE, LABEL = "HUNTING", "SOLO HUNT  //  FIND THE FLEET"
     """Find a hidden fleet in as few shots as you can, against the AIs' averages."""
     GRID = 456
 
@@ -445,6 +460,10 @@ class SoloScene(Scene):
     @property
     def done(self) -> bool:
         return self.env.done
+
+    def status(self) -> dict:
+        return {"mode": self.MODE, "label": self.LABEL,
+                "contacts": len(self.obs.remaining_ship_lengths)}
 
     def handle(self, event) -> None:
         if event.type == pygame.MOUSEMOTION:
@@ -537,7 +556,7 @@ class SoloScene(Scene):
         if self.pending is not None:
             cx, cy = self.art.cells[self.pending].center
             k = fx.clamp(self.flight_t / FLIGHT)
-            pygame.draw.circle(surf, (255, 230, 170), (cx, round(cy - (1 - k) * 200)), 4)
+            gfx.draw.circle(surf, t.SHELL, (cx, round(cy - (1 - k) * 200)), 4)
         self.particles.draw(surf)
         self.popups.draw(surf)
         self.draw_side(surf)
@@ -577,7 +596,7 @@ class SoloScene(Scene):
 
     def you_row(self, surf, x, y, width, h, shots) -> None:
         rect = pygame.Rect(x - 6, y, width + 12, h)
-        pygame.draw.rect(surf, t.ACCENT, rect, border_radius=t.RADIUS_SM)
+        gfx.draw.rect(surf, t.ACCENT, rect, border_radius=t.RADIUS_SM)
         t.text(surf, "YOU", (x + h + 6, y + h // 2), t.ON_ACCENT, 13, True, "midleft")
         badge = emblem("anchor", "you", h - 4)
         surf.blit(badge, (x, y + 1))

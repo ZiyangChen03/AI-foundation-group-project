@@ -11,10 +11,10 @@ from .. import theme as t
 from ..art import BoardArt
 from ..env import CellState
 from ..layout import random_layout
-from . import fx, roster
+from . import fx, gfx, roster
 from . import widgets as w
 from .app import Scene
-from .emblems import FAMILY_COLORS, emblem
+from .emblems import emblem, family_color
 from .session import AI_VS_AI, LAB, MODE_NAMES, SOLO, VERSUS, intent
 
 WATERS = [  # (board, name, size line)
@@ -30,6 +30,7 @@ def seat_color(seat: int):
 
 
 class WatersScene(Scene):
+    MODE, LABEL = "CHARTING", "SELECT WATERS"
     def __init__(self, app, session):
         super().__init__(app)
         self.session = session
@@ -93,7 +94,7 @@ class WatersScene(Scene):
                 rect = rect.move(0, -4)
             w.panel(surf, rect, 240 if focused else 215, t.ACCENT if focused else t.BORDER)
             if focused:
-                pygame.draw.rect(surf, t.ACCENT, rect, 2, border_radius=t.RADIUS_SM)
+                w.focus(surf, rect)
             art, layout, board_state = self.boards[i]
             art.rect.topleft = (rect.centerx - art.rect.w // 2, rect.y + 44)
             dx, dy = art.rect.x - art.cells[0].x, art.rect.y - art.cells[0].y
@@ -112,6 +113,7 @@ class WatersScene(Scene):
 
 
 class PlayerSelectScene(Scene):
+    MODE, LABEL = "MUSTER", "SELECT PLAYERS"
     GRID_X, GRID_Y = 270, 120
     CARD_W, CARD_H, CARD_GAP, ROW_GAP, LABEL_H = 78, 86, 8, 10, 18
     PANEL_W = 214
@@ -313,7 +315,7 @@ class PlayerSelectScene(Scene):
             if row not in drawn_rows:
                 drawn_rows.add(row)
                 fam, label = FAMILIES[row]
-                color = FAMILY_COLORS[fam]
+                color = family_color(fam)
                 lbl = w.spaced(label, 11, color, spacing=.25)
                 w.blit_at(surf, lbl, "bottomleft", (self.GRID_X, rect.y - 4), round(255 * k))
             r = rect.move(0, round((1 - k) * 18))
@@ -326,18 +328,18 @@ class PlayerSelectScene(Scene):
         hovered_by = [s for s in self.seats if self.cursor[s] == i and
                       (s == self.active or (s in self.locked and self.locked[s].key == f.key))]
         bg = t.SURFACE_HOVER if hovered_by else t.SURFACE
-        card = pygame.Surface(rect.size, pygame.SRCALPHA)
+        card = gfx.Surface(rect.size, pygame.SRCALPHA)
         c = pygame.Color(bg)
         card.fill((c.r, c.g, c.b, 235))
         surf.blit(card, rect.topleft)
-        pygame.draw.rect(surf, t.BORDER, rect, 1, border_radius=t.RADIUS_SM)
+        gfx.draw.rect(surf, t.BORDER, rect, 1, border_radius=t.RADIUS_SM)
         size = 50
         badge = emblem(f.mark, f.family, size, f.letter, dim=not f.available)
         surf.blit(badge, badge.get_rect(midtop=(rect.centerx, rect.y + 8)))
         name = f.name if len(f.name) <= 9 else f.name.replace("Q-TABLE ", "Q ")
         color = t.TEXT if f.available else t.FAINT
         t.text(surf, name, (rect.centerx, rect.bottom - 12), color, 11, True, "center",
-               width=rect.w - 6)
+               width=rect.w - 2)
         if not f.available:
             w.lock_glyph(surf, (rect.right - 12, rect.y + 12), t.FAINT, 10)
 
@@ -358,19 +360,19 @@ class PlayerSelectScene(Scene):
         if not locked:
             glow = 1 + .5 * math.sin(self.t * 8)
             width = 2 + round(glow)
-        pygame.draw.rect(surf, color, frame, width, border_radius=t.RADIUS)
+        gfx.draw.rect(surf, color, frame, width, border_radius=t.RADIUS)
         tag = w.spaced(f"{seat + 1}P", 10, t.ON_ACCENT if seat == 0 else t.BG, spacing=.1)
         tr = tag.get_rect().inflate(8, 4)
         if seat == 0:
             tr.topleft = (frame.x, frame.y)
         else:
             tr.topright = (frame.right, frame.y)
-        pygame.draw.rect(surf, color, tr, border_radius=3)
+        gfx.draw.rect(surf, color, tr, border_radius=3)
         surf.blit(tag, tag.get_rect(center=tr.center))
         if seat in self.flash:
             k = fx.progress(self.t, self.flash[seat], .35)
             if 0 < k < 1:
-                layer = pygame.Surface(rect.size, pygame.SRCALPHA)
+                layer = gfx.Surface(rect.size, pygame.SRCALPHA)
                 cc = pygame.Color(color)
                 layer.fill((cc.r, cc.g, cc.b, round(150 * (1 - k))))
                 surf.blit(layer, rect.topleft)
@@ -382,18 +384,21 @@ class PlayerSelectScene(Scene):
         x_off = round((1 - k) * (-60 if seat == 0 else 60))
         rect = rect.move(x_off, 0)
         w.panel(surf, rect, 225)
-        pygame.draw.line(surf, color, (rect.x, rect.y), (rect.right - 1, rect.y), 3)
+        gfx.draw.line(surf, color, (rect.x, rect.y), (rect.right - 1, rect.y), 3)
         label = "PLAYER 1" if seat == 0 else "PLAYER 2"
         w.blit_at(surf, w.spaced(label, 12, color, spacing=.3), "topleft", (rect.x + 16, rect.y + 16))
         locked = seat in self.locked
         status = "LOCKED IN" if locked else ("CHOOSING" if seat == self.active else "WAITING")
         if f is not None and f.human:
             status = "YOU"
-        w.blit_at(surf, w.spaced(status, 10, t.TEXT if locked else t.FAINT, spacing=.2),
-                  "topright", (rect.right - 16, rect.y + 18))
+        words = w.spaced(status, 10, t.TEXT if locked else t.FAINT, spacing=.2)
+        room = rect.w - 32 - w.spaced(label, 12, color, spacing=.3).get_width() - 10
+        if words.get_width() > room:                         # wide letters: no tracking
+            words = w.spaced(status, 10, t.TEXT if locked else t.FAINT, spacing=0)
+        w.blit_at(surf, words, "topright", (rect.right - 16, rect.y + 18))
         cx = rect.centerx
         if f is None:
-            pygame.draw.circle(surf, t.BORDER, (cx, rect.y + 120), 60, 2)
+            gfx.draw.circle(surf, t.BORDER, (cx, rect.y + 120), 60, 2)
             t.text(surf, "?", (cx, rect.y + 120), t.FAINT, 48, True, "center")
             return
         bob = 0 if locked else round(math.sin(self.t * 2.2 + seat) * 3)
@@ -405,12 +410,12 @@ class PlayerSelectScene(Scene):
                 pop = 1 + .12 * math.sin(kk * math.pi)
         badge = emblem(f.mark, f.family, size, f.letter, dim=not f.available)
         if pop != 1.0:
-            badge = pygame.transform.smoothscale(badge, (round(size * pop), round(size * pop)))
+            badge = gfx.transform.smoothscale(badge, (round(size * pop), round(size * pop)))
         surf.blit(badge, badge.get_rect(center=(cx, rect.y + 116 + bob)))
         y = rect.y + 190
         name = w.spaced(f.name, 24 if len(f.name) <= 9 else 20, t.TEXT, spacing=.08)
         w.blit_at(surf, name, "midtop", (cx, y))
-        fam_color = FAMILY_COLORS[f.family]
+        fam_color = family_color(f.family)
         w.chip(surf, (cx, y + 38), f.kind, fam_color, anchor="midtop")
         y += 76
         if not f.available:
@@ -418,8 +423,6 @@ class PlayerSelectScene(Scene):
             t.text(surf, f.lock, (cx, y + 26), t.WARN, 14, True, "midtop")
             y += 56
         elif f.human:
-            t.text(surf, "Place your ships,", (cx, y + 4), t.MUTED, 14, anchor="midtop")
-            t.text(surf, "then call every shot.", (cx, y + 24), t.MUTED, 14, anchor="midtop")
             return
         else:
             self.draw_stats(surf, f, rect, y)
@@ -431,23 +434,23 @@ class PlayerSelectScene(Scene):
         t.text(surf, "AVG SHOTS", (x, y), t.FAINT, 11, True)
         t.text(surf, "RANK", (rect.right - 16, y), t.FAINT, 11, True, "topright")
         shots = "—" if f.shots is None else (f"{f.shots:.1f}" if f.shots >= 20 else f"{f.shots:.2f}")
-        t.text(surf, shots, (x, y + 14), t.TEXT, 28, True)
+        t.text(surf, shots, (x, y + 17), t.TEXT, 28, True)
         rank = "—" if f.rank is None else f"{f.rank}"
-        rr = t.text(surf, rank, (rect.right - 16 - 30, y + 14), t.TEXT, 28, True, "topright")
+        rr = t.text(surf, rank, (rect.right - 16 - 30, y + 17), t.TEXT, 28, True, "topright")
         t.text(surf, f"/{f.of}", (rr.right + 2, rr.bottom - 6), t.FAINT, 13, False, "bottomleft")
         # how close to the best on this board: fewest shots fills the bar
         pool = [g.shots for g in roster.players(self.board) if g.shots is not None and g.available]
         if f.shots is not None and pool:
             best, worst = min(pool), max(pool)
             frac = 1.0 if worst == best else .12 + .88 * (worst - f.shots) / (worst - best)
-            w.bar(surf, pygame.Rect(x, y + 56, rect.w - 32, 6), frac, FAMILY_COLORS[f.family])
+            w.bar(surf, pygame.Rect(x, y + 56, rect.w - 32, 6), frac, family_color(f.family))
             t.text(surf, "fewer shots is better", (x, y + 66), t.FAINT, 11)
 
     def draw_lab_panel(self, surf, rect) -> None:
         k = fx.ease_out(fx.progress(self.t, .1, .4))
         rect = rect.move(round((1 - k) * 60), 0)
         w.panel(surf, rect, 225)
-        pygame.draw.line(surf, w.P2, (rect.x, rect.y), (rect.right - 1, rect.y), 3)
+        gfx.draw.line(surf, w.P2, (rect.x, rect.y), (rect.right - 1, rect.y), 3)
         w.blit_at(surf, w.spaced("LAB VIEWS", 12, w.P2, spacing=.3), "topleft",
                   (rect.x + 16, rect.y + 16))
         f = self.shown(0)
@@ -466,9 +469,9 @@ class PlayerSelectScene(Scene):
             color = t.TEXT if on else t.FAINT
             dot = (rect.x + 22, y + 8)
             if on:
-                pygame.draw.circle(surf, w.P2, dot, 5)
+                gfx.draw.circle(surf, w.P2, dot, 5)
             else:
-                pygame.draw.circle(surf, t.BORDER, dot, 5, 1)
+                gfx.draw.circle(surf, t.BORDER, dot, 5, 1)
             w.blit_at(surf, w.spaced(name, 13, color, spacing=.12), "topleft", (rect.x + 36, y))
             y = w.paragraph(surf, line, (rect.x + 36, y + 22), rect.w - 52,
                             t.MUTED if on else t.FAINT, 13, 1.25) + 22
@@ -488,9 +491,9 @@ class PlayerSelectScene(Scene):
         k = fx.ease_out(fx.progress(self.t, self.ready_at or 0, .35))
         band = pygame.Rect(0, y, w.W, 54)
         band.x = round((1 - k) * -w.W)
-        pygame.draw.rect(surf, t.ACCENT, band)
-        pygame.draw.line(surf, "#b07a22", (band.x, band.bottom - 2), (band.right, band.bottom - 2), 2)
+        gfx.draw.rect(surf, t.ACCENT, band)
+        gfx.draw.line(surf, t.LIP, (band.x, band.bottom - 2), (band.right, band.bottom - 2), 2)
         on = fx.pulse(self.t, .9) > .2
-        words = w.spaced("READY  ·  PRESS ENTER", 22, t.ON_ACCENT if on else "#5a3d0e", spacing=.3)
+        words = w.spaced("READY  ·  PRESS ENTER", 22, t.ON_ACCENT if on else t.ON_ACCENT_DIM, spacing=.3)
         w.blit_at(surf, words, "center", band.center)
         w.hints(surf, [("ENTER", "Start"), ("ESC", "Change pick")])

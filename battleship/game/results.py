@@ -5,10 +5,10 @@ from __future__ import annotations
 import pygame
 
 from .. import theme as t
-from . import fx
+from . import fx, gfx
 from . import widgets as w
 from .app import Scene
-from .emblems import FAMILY_COLORS, emblem
+from .emblems import emblem, family_color
 from .match import Series
 from .session import VERSUS, intent
 
@@ -74,6 +74,7 @@ def _shots(value: float) -> str:
 
 
 class ResultsScene(Scene):
+    MODE, LABEL = "DEBRIEF", "AFTER ACTION REPORT"
     def __init__(self, app, session, match, agents):
         super().__init__(app)
         self.session, self.match, self.agents = session, match, agents
@@ -148,7 +149,7 @@ class ResultsScene(Scene):
             w.chip(surf, (cx, 206), "Winner", color, anchor="midbottom")
         w.blit_at(surf, w.spaced(f.name, 22, t.TEXT if won else t.MUTED, spacing=.08), "midtop",
                   (cx, 370))
-        w.chip(surf, (cx, 404), f.kind, FAMILY_COLORS[f.family], anchor="midtop")
+        w.chip(surf, (cx, 404), f.kind, family_color(f.family), anchor="midtop")
 
     def draw_table(self, surf) -> None:
         m = self.match
@@ -168,7 +169,7 @@ class ResultsScene(Scene):
             if k <= 0:
                 continue
             yy = y + i * 44
-            pygame.draw.line(surf, t.BORDER, (x0, yy + 36), (x1, yy + 36), 1)
+            gfx.draw.line(surf, t.BORDER, (x0, yy + 36), (x1, yy + 36), 1)
             w.blit_at(surf, w.spaced(label, 11, t.FAINT, spacing=.25), "center",
                       (w.W // 2, yy + 18), round(255 * k))
             a, b = score(0), score(1)
@@ -205,6 +206,7 @@ class ResultsScene(Scene):
 
 
 class SoloResults(Scene):
+    MODE, LABEL = "DEBRIEF", "SOLO HUNT  //  REPORT"
     def __init__(self, app, session, tally, par, env, obs):
         super().__init__(app)
         self.session, self.tally, self.par = session, tally, par
@@ -273,9 +275,9 @@ class SoloResults(Scene):
         for f in rows + [None]:
             if not placed and (f is None or shots < f.shots):
                 rect = pygame.Rect(x - 6, y, width + 12, h)
-                pygame.draw.rect(surf, t.ACCENT, rect, border_radius=t.RADIUS_SM)
+                gfx.draw.rect(surf, t.ACCENT, rect, border_radius=t.RADIUS_SM)
                 t.text(surf, "YOU", (x + h + 4, y + h // 2), t.ON_ACCENT, 13, True, "midleft")
-                pygame.draw.circle(surf, t.ON_ACCENT, (x + (h - 4) // 2, y + h // 2), (h - 4) // 2)
+                gfx.draw.circle(surf, t.ON_ACCENT, (x + (h - 4) // 2, y + h // 2), (h - 4) // 2)
                 surf.blit(emblem("anchor", "you", h - 4), (x, y + 2))
                 t.text(surf, str(shots), (x + width, y + h // 2), t.ON_ACCENT, 13, True, "midright")
                 y += h

@@ -12,9 +12,7 @@ and the dummy video driver, without a window.
 from __future__ import annotations
 
 import json
-import math
 import os
-import sys
 import threading
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -22,7 +20,7 @@ from pathlib import Path
 import pygame
 
 from .. import theme as t
-from . import fx
+from . import fx, gfx, skins
 from .sound import Sound
 
 WIDTH, HEIGHT = 960, 720
@@ -36,6 +34,7 @@ class Settings:
     music: bool = True
     speed: str = "normal"            # how fast agents fire: slow, normal, fast
     board: str = "mini"              # last board chosen, offered first next time
+    theme: str = "default"           # the look: default, cyber or retro (``skins``)
 
     @property
     def delay(self) -> float:
@@ -55,23 +54,32 @@ class Settings:
                 out.speed = data["speed"]
             if data.get("board") in ("mini", "classic"):
                 out.board = data["board"]
+            if data.get("theme") in skins.NAMES:
+                out.theme = data["theme"]
             return out
         except (OSError, ValueError, AttributeError):
             return cls()
 
-    def save(self, path: Path = SETTINGS_FILE) -> None:
+    def save(self, path: Path = SETTINGS_FILE, keep: dict | None = None) -> None:
+        """Write the settings; ``keep`` holds values to write instead of the ones in use
+        (a ``--mute`` or ``--delay`` for this run only)."""
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(asdict(self)), encoding="utf-8")
+            path.write_text(json.dumps({**asdict(self), **(keep or {})}), encoding="utf-8")
         except OSError:                                  # read-only folder: keep them in memory
             pass
 
 
 class Loader:
     """Runs slow work (loading a model, solving a planner) off the frame loop,
-    so the screen keeps moving while it happens."""
+    so the screen keeps moving while it happens. While any is running the game
+    draws at 30 frames a second: a busy frame loop holds Python's lock and can
+    make a load such as PyTorch's import take several times longer."""
+
+    live: set = set()                              # the ones working now
 
     def __init__(self, work):
+        Loader.live.add(self)
         self.result = None
         self.error: BaseException | None = None
         self.done = False
@@ -83,6 +91,8 @@ class Loader:
             self.result = work()
         except BaseException as error:                 # shown on screen, not lost in a thread
             self.error = error
+        finally:
+            Loader.live.discard(self)
         self.done = True
 
     def wait(self, seconds: float | None = None) -> bool:
@@ -90,11 +100,21 @@ class Loader:
         return self.done
 
 
+def _warm_networks() -> None:
+    """Import PyTorch while the title plays (a few seconds the first time), so a
+    neural-net player loads at once when it is picked."""
+    from importlib.util import find_spec
+    if find_spec("torch") is not None:
+        import battleship.dqn  # noqa: F401
+
+
 class Scene:
     """One screen. ``overlay`` scenes (pause) draw on top of the one below."""
 
     overlay = False
     music: str | None = "calm"      # the loop that plays under this screen
+    MODE = "STANDBY"                # what the console around the game calls this screen
+    LABEL = ""                      # a longer name, for looks with room for one
 
     def __init__(self, app: GameApp):
         self.app = app
@@ -102,6 +122,10 @@ class Scene:
 
     def enter(self) -> None:
         """Called each time the scene becomes the top one."""
+
+    def status(self) -> dict:
+        """For the console around the game: the screen's name, live numbers."""
+        return {"mode": self.MODE, "label": self.LABEL or self.MODE}
 
     def handle(self, event) -> None:
         pass
@@ -131,23 +155,67 @@ class _Fade:
         return round(255 * (1 - abs(2 * x - 1)))
 
 
+def _window_request() -> tuple[int, int] | None:
+    """``BATTLESHIP_WINDOW=1920x1080`` sizes the window (screenshots of the wide frames)."""
+    words = os.environ.get("BATTLESHIP_WINDOW", "")
+    try:
+        w, h = (int(v) for v in words.lower().split("x"))
+        return (w, h) if w >= 320 and h >= 240 else None
+    except ValueError:
+        return None
+
+
 class _Screen:
-    """The real window. The game always draws on a 960 x 720 canvas; this puts
-    it on screen. The base one is a plain window the canvas size (tests and the
-    dummy driver use it)."""
+    """The real window. Scenes draw on a canvas the size the game is shown at;
+    the look (``skins``) says where it goes and what fills the rest, as a list
+    of layers. The base screen puts them together itself (tests, the dummy
+    driver, screenshots)."""
 
     def __init__(self):
-        self.window = pygame.display.set_mode((WIDTH, HEIGHT))
+        self.window = pygame.display.set_mode(_window_request() or (WIDTH, HEIGHT))
         pygame.display.set_caption("Battleship")
+        self.dest = pygame.Rect(0, 0, WIDTH, HEIGHT)    # the game, in window pixels
+        self.scale = 1.0                                 # window pixels per game unit
+        self._stretched = {}
 
-    def present(self, canvas: pygame.Surface, offset) -> None:
-        self.window.fill(BACKDROP)
-        self.window.blit(canvas, offset)
+    @property
+    def size(self) -> tuple[int, int]:
+        return self.window.get_size()
+
+    def present(self, layers) -> None:
+        out = self.window
+        out.fill(BACKDROP)
+        for layer in layers:
+            image = layer.surface
+            if image.get_size() != layer.dest.size:
+                key = (layer.key, id(image), layer.dest.size)
+                image = self._stretched.get(key) if layer.static else None
+                if image is None:
+                    resize = pygame.transform.smoothscale if layer.smooth else pygame.transform.scale
+                    image = resize(layer.surface.convert_alpha() if layer.surface.get_bitsize() == 8
+                                   else layer.surface, layer.dest.size)
+                    if layer.static:
+                        if len(self._stretched) > 16:
+                            self._stretched.clear()
+                        self._stretched[key] = image
+            flags = pygame.BLEND_RGB_ADD if layer.blend == "add" else 0
+            out.blit(image, layer.dest.topleft, special_flags=flags)
 
     def flip(self) -> None:
         pygame.display.flip()
 
     def to_canvas(self, event):
+        """Mouse positions come in window pixels; scenes want game units."""
+        if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP) \
+                and hasattr(event, "pos"):
+            if self.scale == 1.0 and self.dest.topleft == (0, 0):
+                return event
+            x, y = event.pos
+            pos = (int((x - self.dest.x) / self.scale), int((y - self.dest.y) / self.scale))
+            data = dict(event.dict, pos=pos)
+            if "rel" in data:
+                data["rel"] = tuple(int(v / self.scale) for v in data["rel"])
+            return pygame.event.Event(event.type, data)
         return event
 
     def toggle_fullscreen(self) -> bool:
@@ -161,96 +229,76 @@ def _texture(renderer, size, quality: str, **kind):
     return Texture(renderer, size, **kind)
 
 
-class _GpuScreen(_Screen):
-    """A resizable window drawn by the graphics card, sharp at any size.
+BLEND_MODES = {"opaque": 0, "alpha": 1, "add": 2}
 
-    Stretching 960 x 720 to a 1080p screen is a 1.5x scale: a smooth filter
-    blurs every edge and a nearest-pixel filter makes strokes uneven. So the
-    canvas goes up by the next whole number with nearest pixels (2x, crisp) and
-    that comes down to the screen size with the smooth filter, which only has
-    to blend a little ("sharp bilinear"). The picture keeps its 4:3 shape with
-    dark bars at the sides.
+
+class _GpuScreen(_Screen):
+    """A resizable window drawn by the graphics card.
+
+    The canvas is already the size it is shown at, so it goes up pixel for
+    pixel: sharp at any window size. Layers that do stretch (the arcade CRT, a
+    blurred glow) are stretched by the card, with hard or smooth pixels as the
+    layer asks. Pictures that never change are uploaded once.
     """
 
     def __init__(self):
         from pygame._sdl2.video import Renderer, Window
-        self.win = Window("Battleship", size=self._window_size(), resizable=True)
-        self.renderer = Renderer(self.win)
-        self.source = _texture(self.renderer, (WIDTH, HEIGHT), "nearest", streaming=True)
-        self.smooth = _texture(self.renderer, (WIDTH, HEIGHT), "linear", streaming=True)
-        self.big = None
-        self.factor = 1
+        self.win = Window("Battleship", size=_window_request() or self._window_size(), resizable=True)
+        try:
+            self.renderer = Renderer(self.win)
+        except Exception:                            # no renderer: close this window, use a plain one
+            self.win.destroy()
+            raise
+        self.textures = {}
         self.dest = pygame.Rect(0, 0, WIDTH, HEIGHT)
         self.scale = 1.0
         self.fullscreen = False
 
     @staticmethod
     def _window_size() -> tuple[int, int]:
-        """The canvas size times the screen's text scale (a 150 % laptop gets
-        a 1.5x window), kept inside the desktop."""
-        scale = 1.0
-        if sys.platform == "win32":
-            try:
-                import ctypes
-                scale = ctypes.windll.user32.GetDpiForSystem() / 96
-            except (AttributeError, OSError):
-                pass
+        """A 16:9 window most of the desktop's height (the looks fill the sides)."""
         try:
             dw, dh = pygame.display.get_desktop_sizes()[0]
-            scale = min(scale, dw * .92 / WIDTH, dh * .86 / HEIGHT)
         except (pygame.error, IndexError):
-            pass
-        scale = max(1.0, scale)
-        return round(WIDTH * scale), round(HEIGHT * scale)
+            return WIDTH, HEIGHT
+        h = round(min(dh * .85, dw * .92 * 9 / 16))
+        return max(WIDTH, round(h * 16 / 9)), max(HEIGHT, h)
 
-    def _fit(self) -> None:
-        w, h = self.win.size
-        self.scale = max(.1, min(w / WIDTH, h / HEIGHT))
-        size = (round(WIDTH * self.scale), round(HEIGHT * self.scale))
-        self.dest = pygame.Rect((0, 0), size)
-        self.dest.center = (w // 2, h // 2)
+    @property
+    def size(self) -> tuple[int, int]:
+        return tuple(self.win.size)
 
-    def present(self, canvas: pygame.Surface, offset) -> None:
-        self._fit()
-        dest = self.dest.move(round(offset[0] * self.scale), round(offset[1] * self.scale))
+    def _texture_for(self, layer):
+        from pygame._sdl2.video import Texture
+        entry = self.textures.get(layer.key)
+        size = layer.surface.get_size()
+        if entry is None or entry[1] != size or entry[2] != layer.smooth:
+            os.environ["SDL_RENDER_SCALE_QUALITY"] = "linear" if layer.smooth else "nearest"
+            texture = Texture.from_surface(self.renderer, layer.surface)
+            texture.blend_mode = BLEND_MODES.get(layer.blend, 1)
+            self.textures[layer.key] = (texture, size, layer.smooth, id(layer.surface))
+            return texture
+        texture, _, _, made_from = entry
+        if not layer.static or made_from != id(layer.surface):
+            texture.update(layer.surface)
+            self.textures[layer.key] = (texture, size, layer.smooth, id(layer.surface))
+        return texture
+
+    def present(self, layers) -> None:
         r = self.renderer
         r.draw_color = (*BACKDROP, 255)
         r.clear()
-        whole = abs(self.scale - round(self.scale)) < .01
-        if self.scale < 1 or whole:                 # smaller, or an exact 1x / 2x / 3x
-            texture = self.source if whole else self.smooth
-            texture.update(canvas)
-            texture.draw(dstrect=dest)
-            return
-        factor = math.ceil(self.scale)
-        if factor != self.factor or self.big is None:
-            self.factor = factor
-            self.big = _texture(r, (WIDTH * factor, HEIGHT * factor), "linear", target=True)
-        self.source.update(canvas)
-        r.target = self.big
-        self.source.draw(dstrect=(0, 0, WIDTH * factor, HEIGHT * factor))
-        r.target = None
-        self.big.draw(dstrect=dest)
+        for layer in layers:
+            self._texture_for(layer).draw(dstrect=layer.dest)
 
     def flip(self) -> None:
         self.renderer.present()
-
-    def to_canvas(self, event):
-        """Mouse positions come in window pixels; scenes want canvas pixels."""
-        if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP) \
-                and hasattr(event, "pos"):
-            x, y = event.pos
-            pos = (int((x - self.dest.x) / self.scale), int((y - self.dest.y) / self.scale))
-            data = dict(event.dict, pos=pos)
-            if "rel" in data:
-                data["rel"] = tuple(int(v / self.scale) for v in data["rel"])
-            return pygame.event.Event(event.type, data)
-        return event
 
     def toggle_fullscreen(self) -> bool:
         if self.fullscreen:
             self.win.set_windowed()
         else:
+            self.win.restore()                      # leaving fullscreen comes back to a normal window
             self.win.set_fullscreen(desktop=True)
         self.fullscreen = not self.fullscreen
         return self.fullscreen
@@ -275,10 +323,19 @@ class GameApp:
         self.persist = persist                     # tests leave the settings file alone
         self.settings = settings or (Settings.load() if persist else Settings())
         self.screen = _open_screen()
-        self.canvas = pygame.Surface((WIDTH, HEIGHT))
+        self.skin = skins.use(self.settings.theme)
+        self.layout = None
+        self.canvas = None
+        self._fit()
         self.clock = pygame.time.Clock()
-        self.sound = Sound(self.settings.sound if sound is None else sound, self.settings.music)
+        self.keep: dict = {}                        # settings saved as they were, not as this run has them
+        if sound is not None and sound != self.settings.sound:
+            self.keep["sound"] = self.settings.sound
+            self.settings.sound = sound
+        self.sound = Sound(self.settings.sound, self.settings.music, self.settings.theme)
         self.sound.warm()
+        if persist:                                 # the real game, not a test
+            Loader(_warm_networks)
         self.shake = fx.Shake()
         self.stack: list[Scene] = []
         self.fade: _Fade | None = None
@@ -338,17 +395,48 @@ class GameApp:
         except pygame.error:
             pass
 
+    def set_theme(self, name: str) -> None:
+        """Switch the look now: every screen draws in it from the next frame."""
+        self.settings.theme = name
+        self.skin = skins.use(name)
+        skins.forget_fonts()
+        self.layout = None
+        self._fit()
+        self.sound.set_theme(name)
+        self.save_settings()
+
+    def _fit(self) -> None:
+        """Size the canvas for the window and the look (the window may have changed)."""
+        w, h = self.screen.size                     # a window dragged down to nothing still lays out
+        layout = self.skin.layout((max(w, 320), max(h, 180)))
+        if self.layout is None or layout != self.layout:
+            self.layout = layout
+            self.canvas = gfx.wrap(pygame.Surface(layout.canvas), layout.scale)
+        gfx.use(layout.scale, self.skin.name, self.skin.pixel)
+        self.screen.dest, self.screen.scale = layout.dest, layout.unit
+
+    def status(self) -> dict:
+        """What the console around the game shows: from the screen underneath."""
+        below = next((s for s in reversed(self.stack) if not s.overlay), None)
+        report = getattr(below, "status", None)
+        out = {"mode": "STANDBY"}
+        if callable(report):
+            out.update(report())
+        return out
+
     def save_settings(self) -> None:
         self.sound.enabled = self.settings.sound
         self.sound.music_on = self.settings.music
         self.sound.warm()
         if self.persist:
-            self.settings.save()
+            self.settings.save(keep=self.keep)
 
     # --- frames ---------------------------------------------------------------------
 
     def frame(self, events, dt: float) -> None:
         self.now += dt
+        self._fit()
+        self.sound.level = max(0.0, self.sound.level - dt * 2.2)
         self.shake.update(dt)
         if self.fade and not self.fade.update(dt):
             self.fade = None
@@ -360,6 +448,8 @@ class GameApp:
                     event.key == pygame.K_F11
                     or (event.key == pygame.K_RETURN and event.mod & pygame.KMOD_ALT)):
                 self.toggle_fullscreen()                 # F11 or Alt+Enter, on any screen
+            elif event.type == pygame.WINDOWMAXIMIZED and not self.fullscreen:
+                self.toggle_fullscreen()                 # the maximize button goes fullscreen
             elif top is not None and self.fade is None:
                 top.handle(event)
                 top = self.top
@@ -377,12 +467,11 @@ class GameApp:
         self.canvas.fill(t.BG)
         for scene in self.stack[first:]:
             scene.draw(self.canvas)
+        self.skin.post(self, self.canvas)
         if self.fade:
-            veil = pygame.Surface((WIDTH, HEIGHT))
-            veil.fill(BACKDROP)
-            veil.set_alpha(self.fade.alpha())
-            self.canvas.blit(veil, (0, 0))
-        self.screen.present(self.canvas, self.shake.offset())
+            self.skin.fade(self.canvas, min(1.0, self.fade.age / self.fade.duration))
+        layers = self.skin.layers(self, self.layout, gfx.raw(self.canvas), self.shake.offset())
+        self.screen.present(layers)
 
     def run(self, first: Scene) -> None:
         self.stack = [first]
@@ -393,7 +482,7 @@ class GameApp:
         self.top.enter()
         self.running = True
         while self.running:
-            dt = min(self.clock.tick(60) / 1000, 1 / 20)
+            dt = min(self.clock.tick(30 if Loader.live else 60) / 1000, 1 / 20)
             self.frame([self.screen.to_canvas(e) for e in pygame.event.get()], dt)
             self.screen.flip()
         for scene in self.stack:                    # e.g. the lab saves a solved planner

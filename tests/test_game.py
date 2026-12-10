@@ -87,10 +87,10 @@ def test_menu_arrows_reach_every_mode_settings_and_quit(app):
     title = TitleScene(app, skip_intro=True)
     start(app, title)
     seen = {title.focus}
-    for _ in range(5):
+    for _ in range(6):
         run(app, 0, [key(pygame.K_DOWN)])
         seen.add(title.focus)
-    assert seen == {0, 1, 2, 3, 4, 5} and title.focus == 5
+    assert seen == {0, 1, 2, 3, 4, 5, 6} and title.focus == 6
     run(app, 0, [key(pygame.K_UP)])
     run(app, 0, [key(pygame.K_DOWN)])
     run(app, 0, [key(pygame.K_RETURN)])                 # Quit
@@ -100,7 +100,7 @@ def test_menu_arrows_reach_every_mode_settings_and_quit(app):
 def test_settings_change_and_go_back(app):
     title = TitleScene(app, skip_intro=True)
     start(app, title)
-    title.focus = 4
+    title.focus = 5
     run(app, 0, [key(pygame.K_RETURN)])
     assert isinstance(app.top, SettingsScene)
     run(app, 0, [key(pygame.K_RETURN)])                 # sound off -> on
@@ -270,7 +270,7 @@ def test_ai_vs_ai_runs_by_itself_and_pause_returns_to_the_title(app):
     run(app, 0, [key(pygame.K_ESCAPE)])                 # resume
     assert app.top is battle
     run(app, 0, [key(pygame.K_ESCAPE)])
-    for _ in range(3):
+    for _ in range(4):
         run(app, 0, [key(pygame.K_DOWN)])
     run(app, 0, [key(pygame.K_RETURN)])                 # main menu
     assert app.top is title and session.series.played == 0

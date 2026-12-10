@@ -9,12 +9,13 @@ import pygame
 from .. import theme as t
 from ..art import BoardArt, ship_surface
 from ..layout import layout_from_cells, random_layout
-from . import fx, roster
+from . import fx, gfx, roster
 from . import widgets as w
 from .app import Scene
 
 
 class PlacementScene(Scene):
+    MODE, LABEL = "DEPLOYING", "DEPLOY FLEET"
     def __init__(self, app, session):
         super().__init__(app)
         self.session = session
@@ -220,8 +221,8 @@ class PlacementScene(Scene):
         if g is not None:
             cells, fits = g
             for c in cells:
-                layer = pygame.Surface(self.art.cells[c].size, pygame.SRCALPHA)
-                layer.fill((226, 240, 248, 50) if fits else (216, 67, 47, 90))
+                layer = gfx.Surface(self.art.cells[c].size, pygame.SRCALPHA)
+                layer.fill((*t.rgb(t.FOAM), 50) if fits else (*t.rgb(t.HIT), 90))
                 surf.blit(layer, self.art.cells[c].topleft)
             self.blit_ship(surf, cells, p, 170 if fits else 110)
         self.particles.draw(surf)
@@ -232,7 +233,7 @@ class PlacementScene(Scene):
     def blit_ship(self, surf, cells, p, alpha) -> None:
         image = ship_surface(len(cells), p)
         if len(cells) > 1 and cells[1] - cells[0] != 1:
-            image = pygame.transform.rotate(image, -90)
+            image = gfx.transform.rotate(image, -90)
         if alpha < 255:
             image = image.copy()
             image.set_alpha(alpha)
@@ -248,8 +249,8 @@ class PlacementScene(Scene):
             done = self.placed[i] is not None
             active = i == current
             if active:
-                pygame.draw.rect(surf, t.SURFACE_HOVER, row, border_radius=t.RADIUS_SM)
-                pygame.draw.rect(surf, t.ACCENT, row, 2, border_radius=t.RADIUS_SM)
+                gfx.draw.rect(surf, t.SURFACE_HOVER, row, border_radius=t.RADIUS_SM)
+                w.focus(surf, row)
             image = ship_surface(length, 28)
             if done:
                 image = image.copy()
