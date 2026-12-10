@@ -1,0 +1,77 @@
+[
+  {
+    "agent": "hunt-target+parity",
+    "games": 2000,
+    "mean": 50.7605,
+    "median": 51.0,
+    "hunting": 32.928,
+    "targeting": 17.8325,
+    "ci95": 0.3890823308271411,
+    "vs_density": 6.112,
+    "vs_density_ci95": 0.5500571873355258
+  },
+  {
+    "agent": "probability-density",
+    "games": 2000,
+    "mean": 44.6485,
+    "median": 44.0,
+    "hunting": 27.4625,
+    "targeting": 17.186,
+    "ci95": 0.3990378940133747
+  },
+  {
+    "agent": "classic_board_s0/best",
+    "games": 2000,
+    "mean": 52.998,
+    "median": 52.0,
+    "hunting": 17.684,
+    "targeting": 35.314,
+    "ci95": 0.4457453622650385,
+    "vs_density": 8.3495,
+    "vs_density_ci95": 0.5440004353275999
+  },
+  {
+    "agent": "classic_density_s0/best",
+    "games": 2000,
+    "mean": 45.847,
+    "median": 46.0,
+    "hunting": 17.0895,
+    "targeting": 28.7575,
+    "ci95": 0.3206782818855005,
+    "vs_density": 1.1985,
+    "vs_density_ci95": 0.46134899198372825
+  },
+  {
+    "agent": "A_2x2x4_s0/best",
+    "games": 2000,
+    "mean": 51.072,
+    "median": 50.0,
+    "hunting": 23.9155,
+    "targeting": 27.1565,
+    "ci95": 0.5089913856718441,
+    "vs_density": 6.4235,
+    "vs_density_ci95": 0.5991312975918359
+  },
+  {
+    "agent": "A_2x2x4_lr1e-4_t2000_s0/best",
+    "games": 2000,
+    "mean": 50.1055,
+    "median": 49.0,
+    "hunting": 30.138,
+    "targeting": 19.9675,
+    "ci95": 0.47383950632537736,
+    "vs_density": 5.457,
+    "vs_density_ci95": 0.5464304163759283
+  },
+  {
+    "agent": "B_2x2x4_s0/best",
+    "games": 2000,
+    "mean": 45.202,
+    "median": 45.0,
+    "hunting": 27.1165,
+    "targeting": 18.0855,
+    "ci95": 0.36132689332337187,
+    "vs_density": 0.5535,
+    "vs_density_ci95": 0.4836178769603723
+  }
+]

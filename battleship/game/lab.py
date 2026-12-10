@@ -3,7 +3,8 @@
 Four views, keys 1-4 (see ``battleship/analysis.py``): the heat map, what a
 learned agent expects (-Q), the exact Q* and the information gain. On 4 x 4
 every shot also gets a verdict: was it among the best moves, or how many
-expected shots did it cost?
+expected shots did it cost? For a DQN, S opens every layer of its network
+(``battleship/game/network.py``).
 """
 
 from __future__ import annotations
@@ -185,6 +186,17 @@ class LabScene(Scene):
                 self.new_board()
             elif key in VIEW_KEYS:
                 self.set_view(VIEW_KEYS[key])
+            elif key == pygame.K_s:
+                self.open_network()
+
+    def open_network(self) -> None:
+        """S: every layer of the network, for a DQN (needs PyTorch, as DQNs do)."""
+        if self.study is None or self.busy is not None or self.study.learned_kind != "network":
+            self.app.sound.play("locked")
+            return
+        from .network import NetworkScene
+        self.app.sound.play("move")
+        self.app.push(NetworkScene(self.app, self))
 
     # --- formatting -------------------------------------------------------------
 
@@ -217,9 +229,12 @@ class LabScene(Scene):
         if self.busy is not None:
             self.draw_busy(surf)
         pace = "Stop" if self.auto else "Auto play"
-        w.hints(surf, [("SPACE", "Next shot"), ("A", pace), ("1-4", "Views"),
-                       ("H", "Hide fleet" if self.reveal else "Show fleet"), ("N", "New board"),
-                       ("ESC", "Pause")], y=w.H - 38)
+        hints = [("SPACE", "Next shot"), ("A", pace), ("1-4", "Views"),
+                 ("H", "Hide fleet" if self.reveal else "Show fleet"), ("N", "New board"),
+                 ("ESC", "Pause")]
+        if study is not None and study.learned_kind == "network":
+            hints.insert(3, ("S", "Network"))
+        w.hints(surf, hints, y=w.H - 38)
 
     def draw_board(self, surf, study, now) -> None:
         overlay = {}

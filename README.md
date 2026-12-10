@@ -106,6 +106,15 @@ Keys in the AI Lab: `Space` one shot, `A` auto play / stop, `1`–`4` the view (
 map, learned values, exact Q* = expected shots left, information gain in bits),
 `H` show the hidden ships, `N` new board, `Esc` pause.
 
+For a DQN (pick one in the AI Lab of `uv run --extra dqn battleship`, including the
+2×2 window models), `2` shows the network's own live estimate on every square:
+−Q(s, a), the shots it expects to still need if it fires there. `S` opens the inside
+of the network on the current board: the input planes, the feature maps of every
+hidden layer, and the A and V heads, with Q = V + A − mean A for the next shot.
+Hover or click a map to read its numbers; `Space` keeps firing and every layer
+updates; `S` goes back to the board. `scripts/show_dqn_q.py` prints several DQNs'
+Q grids side by side in the terminal.
+
 The optimal and rollout agents solve the 4×4 belief-state MDP on their first move
 (about 10 s). The game client saves that solved table in `.cache/planner/` (ignored
 by git) and reads it back on the next launch in under a second.

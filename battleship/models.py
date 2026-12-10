@@ -4,6 +4,7 @@ Nothing here trains. Learned agents load the file their training script saved,
 so a model is offered only once it has been trained:
 
     DQN           results/dqn/<board>_<variant>_s<seed>/   scripts/train_dqn.py
+    DQN, 2x2      results/windows_4x4/, results/windows_10x10/   see WINDOWS below
     Q-learning    battleship/q_learning/artifacts/rerun_*/  python -m battleship.q_learning train
     belief Q      results/belief_q/seed_<n>.json.gz         scripts/train_belief_q.py
     10 x 10 Q     results/q_10x10/*.json.gz                 scripts/train_q_10x10.py
@@ -28,6 +29,7 @@ from .config import MINI, GameConfig
 
 ROOT = Path(__file__).resolve().parents[1]
 DQN_DIR = ROOT / "results" / "dqn"
+WINDOWS_DIR = ROOT / "results"                     # windows_4x4/ and windows_10x10/
 Q_TABLE_DIR = ROOT / "battleship" / "q_learning" / "artifacts"
 BELIEF_Q_DIR = ROOT / "results" / "belief_q"
 Q_10X10_DIR = ROOT / "results" / "q_10x10"
@@ -278,10 +280,49 @@ def _dqn(config: GameConfig) -> list[Choice]:
                           _load_dqn(path) if torch else None,
                           "" if torch else "needs PyTorch: uv sync --extra dqn",
                           about=VARIANT_ABOUT[variant], shots=shots, shots_note=note))
+    out += _windows(board, torch)
     if not out:
         out.append(Choice("dqn", "DQN", g, "", None,
                           f"not trained for this board yet: scripts/train_dqn.py --board {board}",
                           about="A neural network that learns which square to fire at."))
+    return out
+
+
+# The 2x2 window experiments: DQNs with 2x2 windows instead of 3x3, about half the
+# weights. Seed 0, like every other DQN in the menu. (folder under results/, checkpoint
+# the experiment reports, menu name, one sentence on how it plays)
+WINDOWS = {
+    "mini": [("windows_4x4/C_s0", "final.pt", "DQN-A: board only (2x2 windows)",
+              "DQN-A with four 2 × 2 layers instead of four 3 × 3: about half the weights, "
+              "nearly the same play.")],
+    "classic": [("windows_10x10/A_2x2x4_lr1e-4_t2000_s0", "best.pt",
+                 "DQN-A: board only (2x2 windows, lr 1e-4)",
+                 "DQN-A with four 2 × 2 layers and a slower learning rate: half the weights, "
+                 "and it beats hunt-target + parity from the board alone."),
+                ("windows_10x10/B_2x2x4_s0", "best.pt", "DQN-B: density map (2x2 windows)",
+                 "DQN-B with four 2 × 2 layers: half the weights, within a shot of "
+                 "probability density.")],
+}
+
+
+def _windows(board: str, torch: bool) -> list[Choice]:
+    out = []
+    for run, checkpoint, name, about in WINDOWS[board]:
+        folder = WINDOWS_DIR / run
+        path = folder / checkpoint
+        if not path.exists():
+            continue
+        try:
+            summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+            weights = f"{summary['parameters']:,} weights · "
+        except (OSError, KeyError, ValueError, TypeError):
+            weights = ""
+        tested = _tested(folder.parent / f"benchmark_{board}.json")
+        shots, note = _dqn_shots(board, folder, path, tested)
+        out.append(Choice(f"dqn:{run}", name, DQN, weights + _dqn_detail(folder, path),
+                          _load_dqn(path) if torch else None,
+                          "" if torch else "needs PyTorch: uv sync --extra dqn",
+                          about=about, shots=shots, shots_note=note))
     return out
 
 
@@ -298,8 +339,13 @@ def _benchmarked(board: str) -> dict[str, float]:
     """Mean shots per run on the test boards, from results/dqn/benchmark_<board>.json."""
     if board != "classic":           # the 4x4 file predates the exact numbers; use summaries
         return {}
+    return _tested(DQN_DIR / f"benchmark_{board}.json")
+
+
+def _tested(path: Path) -> dict[str, float]:
+    """Mean shots per run in a benchmark_dqn.py result file, {} if there is none."""
     try:
-        rows = json.loads((DQN_DIR / f"benchmark_{board}.json").read_text(encoding="utf-8"))
+        rows = json.loads(path.read_text(encoding="utf-8"))
         return {row["agent"]: float(row["mean"]) for row in rows}
     except (OSError, ValueError, KeyError, TypeError):
         return {}
