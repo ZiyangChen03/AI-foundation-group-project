@@ -28,7 +28,11 @@ time: each Space, Right or click on the board fires the next shot, and new
 games stay in step mode. --show q and --show i start in step mode (A plays on
 by itself). Keys: Space or Right = fire one shot, A = pause / play, H =
 show/hide the hidden ships, Q = Q* view, I = information-gain view (press again
-for P(ship)), N = new game, Esc = quit.
+for P(ship)), N = new game, M = back to the start menu, Esc = quit.
+
+The optimal and rollout agents solve the belief-state MDP on their first move
+(about 10 s on 4 x 4). The solved table is saved in .cache/planner/ and read
+back on the next launch, so that wait happens only once per machine.
 """
 
 import argparse
@@ -37,12 +41,15 @@ from math import log2
 
 import pygame
 
+from . import planning
 from .agents import BeliefAgent, HuntTargetAgent, ProbabilityDensityAgent, RandomAgent
+from .agents.belief import _exact_is_practical
 from .belief import Belief
 from .config import CLASSIC, MINI, GameConfig, label
-from .env import BattleshipEnv, Result
+from .env import BattleshipEnv, CellState, Result
 from .planning import planner
-from .ui import ACCENT, BG, MUTED, PANEL, TEXT, BoardApp
+from . import theme
+from .ui import ACCENT, BG, MUTED, TEXT, BoardApp
 
 AGENTS = {
     "belief": lambda: BeliefAgent(),
@@ -55,20 +62,29 @@ AGENTS = {
 }
 
 
-def _mix(low: str, high: str, t: float) -> pygame.Color:
-    return pygame.Color(low).lerp(pygame.Color(high), max(0.0, min(1.0, t)))
-
-
 class WatchApp(BoardApp):
     WIDTH = 900
 
     def __init__(self, config: GameConfig, agent_name: str, seed: int, auto: bool = True,
-                 show: str = "p", step_mode: bool = False):
+                 show: str = "p", step_mode: bool = False, agent=None):
+        """``agent``: an agent already built (the start menu loads saved models);
+        by default it is made from ``AGENTS[agent_name]``."""
         super().__init__(config)
         pygame.display.set_caption(f"Battleship - watching {agent_name} - "
                                    f"{config.size} x {config.size}")
         self.agent_name = agent_name
-        self.agent = AGENTS[agent_name]()
+        if agent is None:                     # a command-line key: show the menu's name for it
+            from . import models
+            try:
+                self.agent_name = models.find(config, agent_name).name
+            except KeyError:
+                pass
+        self.agent = agent if agent is not None else AGENTS[agent_name]()
+        # A solved planner table saved by an earlier launch replaces the solve.
+        self.exact = _exact_is_practical(config)
+        self.solved = self.exact and planning.load_solved(config)
+        # Beliefs already on disk; anything solved beyond them is saved on exit.
+        self.saved_size = planning.solved_size(config) if self.solved else 0
         self.seed = seed
         self.step_mode = step_mode            # one shot per key press or click
         self.auto = auto and not step_mode
@@ -78,7 +94,6 @@ class WatchApp(BoardApp):
         self.show = show
         self.q = None                     # Q*(b, a) per square, in the Q* and info views
         self.info = None                  # information gain per square, in the info view
-        self.cell_font = pygame.font.SysFont("Segoe UI", 15 if config.size <= 6 else 11)
         self.new_game(seed)
 
     # --- game flow -------------------------------------------------------------
@@ -86,21 +101,37 @@ class WatchApp(BoardApp):
     def new_game(self, seed: int) -> None:
         self.seed = seed
         self.observation = self.game.reset(seed=seed)
+        self.fresh = None
         self.agent.new_game(self.config, random.Random(f"agent:{seed}"))
         self.last = ("Space or click the board: next shot" if self.step_mode
                      else "Space: one shot   A: pause / play")
-        if getattr(self.agent, "planner", "greedy") in ("optimal", "rollout") or self.show != "p":
+        solves = getattr(self.agent, "planner", "greedy") in ("optimal", "rollout") or self.show != "p"
+        if solves and not self.solved:
             self.solving_notice()
         self.plan_next()
+        if solves and self.exact and not self.solved:
+            self.solved = True
+            self.save_solved()
 
     def solving_notice(self) -> None:
         # The first optimal decision solves the belief-state MDP, which takes a
         # while; say so instead of showing a frozen window.
+        if self.solved:
+            return
         self.screen.fill(BG)
         self.label("Solving the belief-state MDP...", (40, 300), font=self.title_font)
-        self.label("about 10-30 seconds, only once", (40, 350), MUTED)
+        self.label("about 10 seconds, once: it is saved for the next launch", (40, 350), MUTED)
         pygame.display.flip()
         pygame.event.pump()
+
+    def save_solved(self) -> None:
+        """Write the planner's table to disk if this session solved new beliefs."""
+        if self.exact and planning.solved_size(self.config) > self.saved_size:
+            try:
+                planning.save_solved(self.config)
+                self.saved_size = planning.solved_size(self.config)
+            except OSError:                  # read-only folder: just solve again next time
+                pass
 
     def plan_next(self) -> None:
         """Ask the agent for its next shot and read its belief for display."""
@@ -154,6 +185,7 @@ class WatchApp(BoardApp):
             if not self.game.done:
                 self.solving_notice()
                 self.q = self.read_q()
+                self.solved = self.solved or self.exact
                 self.info = self.read_info() if kind == "i" else None
 
     def read_belief(self):
@@ -173,6 +205,7 @@ class WatchApp(BoardApp):
         self.agent.observe(before, self.target, result)
         self.observation = result.observation
         shot = result.shot
+        self.fresh = (shot.cell, pygame.time.get_ticks(), shot.result is not Result.MISS)
         words = {Result.MISS: "miss", Result.HIT: "hit",
                  Result.SUNK: f"sunk a {shot.sunk_length}-ship"}
         self.last = f"Shot {self.observation.num_shots}: {label(shot.cell, self.config)} {words[shot.result]}"
@@ -199,11 +232,15 @@ class WatchApp(BoardApp):
                 self.toggle_view("q")
             elif event.key == pygame.K_i:
                 self.toggle_view("i")
+            elif event.key == pygame.K_m:
+                self.back_to_menu()
             elif event.key in (pygame.K_n, pygame.K_r):
                 self.new_game(self.seed + 1)
                 self.auto = not self.step_mode
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            if self.new_game_button.collidepoint(event.pos):
+            if self.menu_button.collidepoint(event.pos):
+                self.back_to_menu()
+            elif self.new_game_button.collidepoint(event.pos):
                 self.new_game(self.seed + 1)
                 self.auto = self.auto and not self.step_mode
             elif self.step_mode and any(rect.collidepoint(event.pos) for rect in self.cells):
@@ -211,68 +248,51 @@ class WatchApp(BoardApp):
 
     # --- drawing ----------------------------------------------------------------
 
-    def render(self):
-        size, obs = self.config.size, self.observation
-        self.screen.fill(BG)
-        self.label("WATCHING  " + self.agent_name.upper(), (40, 25), font=self.title_font)
-        if self.step_mode:
-            self.label("one shot at a time", (520, 40), ACCENT, self.font)
-        reveal = "sunk ships revealed" if self.config.reveal_sunk_cells else "sunk ships hidden"
-        self.label(f"{size} x {size} / ships {', '.join(map(str, self.config.fleet))} / "
-                   f"{reveal} / board seed {self.seed}", (40, 77), MUTED, self.small_font)
-        self.label(f"Shots: {obs.num_shots}", (40, 122))
-        self.label(f"Ships left: {len(obs.remaining_ship_lengths)} / {len(self.config.fleet)}",
-                   (265, 122))
-        offset = self.cell_size / 2
-        for col in range(size):
-            self.label(chr(65 + col), (self.GRID_LEFT + col * self.pitch + offset, 172),
-                       MUTED, center=True)
-        for row in range(size):
-            self.label(str(row + 1), (55, self.GRID_TOP + row * self.pitch + offset),
-                       MUTED, center=True)
-        colors = {"?": PANEL, "o": "#30465b", "x": "#b35542", "#": "#237d70"}
-        radius = max(3, round(9 * self.marker_scale))
-        hidden = {c for ship in self.game._layout for c in ship.cells} if self.show_ships else set()
-        for cell, rect in enumerate(self.cells):
-            state = obs.board[cell]
-            color = colors[state.value]
-            p = qv = bits = None
-            if state.value == "?" and self.info is not None:
-                bits = self.info["bits"].get(cell)
+    def overlay(self):
+        """The wash drawn on each untried square: info gain, Q* or P(ship)."""
+        obs, out = self.observation, {}
+        untried = [c for c in range(self.config.num_cells) if obs.board[c] is CellState.UNKNOWN]
+        if self.info is not None:
+            spread = self.info["best"] - self.info["worst"]
+            for c in untried:
+                bits = self.info["bits"].get(c)
                 if bits is not None:
-                    spread = self.info["best"] - self.info["worst"]
-                    t = 1.0 if spread == 0 else (bits - self.info["worst"]) / spread
-                    color = _mix(PANEL, "#5fb0e0", t)      # brightest = most bits
-            elif state.value == "?" and self.q is not None:
-                qv = self.q["q"][cell]
-                spread = self.q["worst"] - self.q["best"]
-                t = 1.0 if spread == 0 else (self.q["worst"] - qv) / spread
-                color = _mix(PANEL, "#e0a43a", t)          # brightest = lowest Q*
-            elif state.value == "?" and self.heat is not None:
-                p = self.heat[cell]
-                color = _mix(PANEL, "#e0a43a", p)
-            pygame.draw.rect(self.screen, color, rect, border_radius=radius)
-            if cell in hidden and state.value == "?":
-                pygame.draw.rect(self.screen, TEXT, rect, width=2, border_radius=radius)
-            if bits is not None:
-                self.label(f"{bits:.3f}", rect.center, BG if t > 0.55 else TEXT,
-                           self.cell_font, center=True)
-            elif qv is not None:
-                self.label(f"{qv:.3f}", rect.center, BG if t > 0.55 else TEXT,
-                           self.cell_font, center=True)
-            elif p is not None and p > 0:
-                self.label(f"{100 * p:.0f}", rect.center, BG if p > 0.55 else TEXT,
-                           self.cell_font, center=True)
-            self.draw_marker(state, rect.center, self.marker_scale)
-            if cell == self.target:
-                pygame.draw.rect(self.screen, ACCENT, rect.inflate(6, 6), width=3,
-                                 border_radius=radius + 2)
+                    f = 1.0 if spread == 0 else (bits - self.info["worst"]) / spread
+                    out[c] = (theme.INFO, f, f"{bits:.3f}")       # brightest = most bits
+        elif self.q is not None:
+            spread = self.q["worst"] - self.q["best"]
+            for c in untried:
+                qv = self.q["q"][c]
+                f = 1.0 if spread == 0 else (self.q["worst"] - qv) / spread
+                out[c] = (theme.HEAT, f, f"{qv:.3f}")             # brightest = lowest Q*
+        elif self.heat is not None:
+            for c in untried:
+                p = self.heat[c]
+                if p > 0:
+                    out[c] = (theme.HEAT, p, f"{100 * p:.0f}")
+        return out
+
+    def render(self):
+        size, obs, s = self.config.size, self.observation, self.screen
+        s.fill(BG)
+        title_size = theme.DISPLAY
+        while title_size > theme.TITLE and theme.font(title_size, True).size(self.agent_name)[0] > self.WIDTH - 80:
+            title_size -= 2
+        theme.text(s, self.agent_name, (40, 24), theme.TEXT, title_size, True, width=self.WIDTH - 80)
+        reveal = "sunk ships revealed" if self.config.reveal_sunk_cells else "sunk ships hidden"
+        pace = "one shot at a time" if self.step_mode else "playing on its own"
+        theme.text(s, f"Watching, {pace}  ·  {size} × {size}  ·  ships "
+                      f"{', '.join(map(str, self.config.fleet))}  ·  {reveal}  ·  board {self.seed}",
+                   (40, 64), MUTED, theme.LABEL, width=self.WIDTH - 80)
+        self.status_line((40, 112))
+        self.art.draw(s, obs.board, self.game._layout, pygame.time.get_ticks(),
+                      show_ships=self.show_ships, overlay=self.overlay(), target=self.target,
+                      fresh=self.fresh_shot())
         self.render_panel()
-        self.label(self.last, (260, 596), ACCENT if self.game.done else TEXT, self.font,
-                   center=True)
-        pygame.draw.rect(self.screen, ACCENT, self.new_game_button, border_radius=9)
-        self.label("New game  (N)", self.new_game_button.center, BG, self.button_font,
-                   center=True)
+        theme.text(s, self.last, (self.GRID_LEFT + self.GRID_SIZE // 2, 598),
+                   ACCENT if self.game.done else TEXT, theme.BODY, self.game.done, "center",
+                   width=self.GRID_SIZE + 60)
+        self.draw_buttons("New game  (N)")
         pygame.display.flip()
 
     def render_panel(self):
@@ -287,7 +307,7 @@ class WatchApp(BoardApp):
                  else "Space / Right   fire one shot")
         keys = [first, f"A   pause / play ({'playing' if self.auto else 'paused'})",
                 f"H   hidden ships ({'shown' if self.show_ships else 'hidden'})",
-                "N   new game", "Esc   quit"]
+                "N   new game", "M   start menu", "Esc   quit"]
         if self.can_show_q() or self.show != "p":
             view = {"p": "P(ship)", "q": "Q*", "i": "info gain"}[self.show]
             keys.insert(3, f"Q / I   Q* / info-gain view (now {view})")
@@ -368,6 +388,7 @@ class WatchApp(BoardApp):
                            (x, y + 94 + 24 * i), TEXT, self.small_font)
 
     def run(self, delay_ms: int = 600):
+        """Watch until the window closes (returns False) or M is pressed (True)."""
         self.running = True
         try:
             while self.running:
@@ -381,7 +402,10 @@ class WatchApp(BoardApp):
                     self.render()
                     self.clock.tick(60)
         finally:
-            pygame.quit()
+            self.save_solved()
+            if not self.go_menu:
+                pygame.quit()
+        return self.go_menu
 
 
 def main(argv=None):
@@ -408,8 +432,9 @@ def main(argv=None):
     pomdp = ("belief", "rollout", "optimal", "infogain")
     if args.show != "p" and (args.board == "classic" or args.agent not in pomdp):
         parser.error(f"--show {args.show} needs a POMDP agent ({', '.join(pomdp)}) on --board mini")
-    if args.agent in ("optimal", "rollout") or args.show != "p":
-        print("Solving the belief-state MDP for this board (about 10-30 s, once)...")
+    solving = args.agent in ("optimal", "rollout") or args.show != "p"
+    if solving and not planning._cache_path(config).exists():
+        print("Solving the belief-state MDP for this board (about 10 s; saved for next time)...")
     step_mode = args.step or (args.show != "p" and not args.auto)
     WatchApp(config, args.agent, args.seed, show=args.show, step_mode=step_mode).run(args.delay)
 
